@@ -1,5 +1,6 @@
 package com.campus.convert.scheduler;
 
+import com.campus.convert.config.ConversionConcurrencyLimiter;
 import com.campus.convert.queue.TaskDispatcher;
 import com.campus.convert.queue.TaskQueue;
 import lombok.RequiredArgsConstructor;
@@ -21,6 +22,7 @@ public class TaskPollScheduler {
 
     private final TaskQueue taskQueue;
     private final TaskDispatcher taskDispatcher;
+    private final ConversionConcurrencyLimiter concurrencyLimiter;
 
     @Value("${campus.queue.max-dispatch-per-poll:4}")
     private int maxDispatchPerPoll;
@@ -29,7 +31,7 @@ public class TaskPollScheduler {
     public void poll() {
         try {
             long queued = taskQueue.queuedCount();
-            if (queued <= 0) {
+            if (queued <= 0 || !concurrencyLimiter.hasCapacity()) {
                 return;
             }
             int dispatch = (int) Math.min(queued, maxDispatchPerPoll);

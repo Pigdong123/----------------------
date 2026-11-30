@@ -6,6 +6,7 @@ import '../core/widgets/common_widgets.dart';
 import '../services/notification_service.dart';
 import 'admin_screen.dart';
 import 'ai_screen.dart';
+import 'login_screen.dart';
 import 'notifications_screen.dart';
 import 'ops_screen.dart';
 
@@ -171,6 +172,17 @@ class _ProfileScreenState extends State<ProfileScreen> {
           title: '功能',
           child: Column(
             children: [
+              if (session.isGuest)
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: const Icon(Icons.login_outlined),
+                  title: const Text('登录 / 注册'),
+                  subtitle: const Text('保存转换记录、使用 AI 助手（访客免登录使用基础功能）'),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute(builder: (_) => const LoginScreen()),
+                  ),
+                ),
               ListTile(
                 contentPadding: EdgeInsets.zero,
                 leading: const Icon(Icons.smart_toy_outlined),

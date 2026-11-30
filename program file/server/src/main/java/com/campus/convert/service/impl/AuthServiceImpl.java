@@ -13,6 +13,7 @@ import com.campus.convert.mapper.UserMapper;
 import com.campus.convert.security.JwtUtil;
 import com.campus.convert.security.LoginUser;
 import com.campus.convert.service.AuthService;
+import com.campus.convert.service.GuestSessionService;
 import com.campus.convert.service.QuotaService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
@@ -37,6 +38,7 @@ public class AuthServiceImpl implements AuthService {
     private final PasswordEncoder passwordEncoder;
     private final JwtUtil jwtUtil;
     private final QuotaService quotaService;
+    private final GuestSessionService guestSessionService;
 
     /** 单实例内串行化注册，避免并发下"首个用户"被重复判定为 SYS_ADMIN */
     private static final Object REGISTER_LOCK = new Object();
@@ -46,7 +48,7 @@ public class AuthServiceImpl implements AuthService {
 
     @Override
     @Transactional
-    public LoginUser register(RegisterRequest request) {
+    public LoginUser register(RegisterRequest request, String guestToken) {
         synchronized (REGISTER_LOCK) {
             Long exists = userMapper.selectCount(
                     Wrappers.<User>lambdaQuery().eq(User::getUsername, request.getUsername()));
@@ -73,12 +75,15 @@ public class AuthServiceImpl implements AuthService {
             }
 
             quotaService.getOrInit(user.getId());
+            if (guestToken != null && !guestToken.isBlank()) {
+                guestSessionService.mergeToUserFromToken(guestToken, user);
+            }
             return toLoginUser(user);
         }
     }
 
     @Override
-    public LoginResponse login(LoginRequest request) {
+    public LoginResponse login(LoginRequest request, String guestToken) {
         User user = userMapper.selectOne(
                 Wrappers.<User>lambdaQuery().eq(User::getUsername, request.getUsername()));
         if (user == null || !passwordEncoder.matches(request.getPassword(), user.getPasswordHash())) {
@@ -87,6 +92,9 @@ public class AuthServiceImpl implements AuthService {
         if (user.getEnabled() != null && user.getEnabled() == 0) {
             throw new BizException(ResultCode.FORBIDDEN, "账号已被禁用");
         }
+        if (guestToken != null && !guestToken.isBlank()) {
+            guestSessionService.mergeToUserFromToken(guestToken, user);
+        }
         LoginUser loginUser = toLoginUser(user);
         loginUser.setToken(jwtUtil.generateToken(user.getId(), user.getUsername(), user.getRole()));
 
@@ -94,6 +102,17 @@ public class AuthServiceImpl implements AuthService {
         response.setToken(loginUser.getToken());
         response.setUser(loginUser);
         return response;
+    }
+
+    @Override
+    public LoginUser guest() {
+        return guestSessionService.createGuest();
+    }
+
+    @Override
+    public void guestLogout(String token) {
+        guestSessionService.logoutByToken(token);
+        BaseContext.clear();
     }
 
     @Override

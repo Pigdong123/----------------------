@@ -21,6 +21,7 @@ public enum ResultCode {
     TASK_CONVERT_FAILED(1009, "转换失败"),
     STORAGE_FULL(1010, "存储空间不足"),
     RATE_LIMITED(1011, "操作过于频繁，请稍后再试"),
+    QUEUE_FULL(1012, "当前排队较多，推荐使用本地端离线转换"),
     INTERNAL_ERROR(500, "服务器内部错误");
 
     private final int code;

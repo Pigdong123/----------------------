@@ -352,6 +352,33 @@ class UserAdmin {
   bool get enabledBool => enabled == 1;
 }
 
+class SystemLimits {
+  final int globalMax;
+  final int memberMax;
+  final int roleLimit;
+  final int running;
+  final int queued;
+  final int redline;
+
+  const SystemLimits({
+    required this.globalMax,
+    required this.memberMax,
+    required this.roleLimit,
+    required this.running,
+    required this.queued,
+    required this.redline,
+  });
+
+  factory SystemLimits.fromJson(Map<String, dynamic> json) => SystemLimits(
+    globalMax: asInt(json['globalMax']),
+    memberMax: asInt(json['memberMax']),
+    roleLimit: asInt(json['roleLimit']),
+    running: asInt(json['running']),
+    queued: asInt(json['queued']),
+    redline: asInt(json['redline']),
+  );
+}
+
 class AuditLogEntry {
   final int id;
   final int? userId;

@@ -20,6 +20,7 @@ class AppSession extends ChangeNotifier {
 
   bool get ready => _ready;
   bool get isLoggedIn => _token != null && _user != null;
+  bool get isGuest => _user?.role == 'GUEST';
   String? get token => _token;
   User? get user => _user;
   String get baseUrl => _baseUrl;
@@ -43,12 +44,40 @@ class AppSession extends ChangeNotifier {
     }
     ApiClient.instance.configure(baseUrl: _baseUrl, token: _token);
     ApiClient.instance.onUnauthorized = _handleUnauthorized;
+    if (_token == null || _user == null) {
+      await ensureGuest();
+    }
     _ready = true;
     notifyListeners();
   }
 
+  /// 无登录进入：自动创建/恢复访客令牌。失败时保持未登录，展示登录页。
+  Future<void> ensureGuest() async {
+    if (_token != null && _user != null) {
+      return;
+    }
+    try {
+      final guest = await AuthService().guest();
+      _token = guest.token;
+      _user = guest;
+      final prefs = await SharedPreferences.getInstance();
+      if (_token != null) {
+        await prefs.setString(_kToken, _token!);
+      }
+      await prefs.setString(_kUser, jsonEncode(guest.toJson()));
+      ApiClient.instance.configure(token: _token);
+      notifyListeners();
+    } catch (_) {
+      // 访客创建失败：保留未登录状态，不阻断登录页
+    }
+  }
+
   Future<void> login(String username, String password) async {
-    final response = await AuthService().login(username, password);
+    final response = await AuthService().login(
+      username,
+      password,
+      guestToken: isGuest ? _token : null,
+    );
     _token = response.token;
     _user = response.user;
     final prefs = await SharedPreferences.getInstance();
@@ -67,7 +96,10 @@ class AppSession extends ChangeNotifier {
       username: username,
       password: password,
       role: role,
+      guestToken: isGuest ? _token : null,
     );
+    // 注册成功时后端已完成访客合并并删除访客会话；清理本地访客态，等待登录
+    await _clearSession();
   }
 
   Future<void> updateBaseUrl(String url) async {
@@ -80,7 +112,11 @@ class AppSession extends ChangeNotifier {
 
   Future<void> logout() async {
     try {
-      await AuthService().logout();
+      if (isGuest && _token != null) {
+        await AuthService().guestLogout(_token!);
+      } else {
+        await AuthService().logout();
+      }
     } catch (_) {
       // 忽略退出接口异常，本地会话仍需清理
     }
@@ -99,13 +135,11 @@ class AppSession extends ChangeNotifier {
 
   void _handleUnauthorized() {
     if (_token == null) return;
-    _token = null;
-    _user = null;
-    ApiClient.instance.configure(token: null);
-    SharedPreferences.getInstance().then((prefs) {
-      prefs.remove(_kToken);
-      prefs.remove(_kUser);
+    final wasGuest = isGuest;
+    _clearSession().then((_) {
+      if (wasGuest) {
+        ensureGuest();
+      }
     });
-    notifyListeners();
   }
 }

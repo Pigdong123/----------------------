@@ -10,9 +10,21 @@ import com.campus.convert.security.LoginUser;
  */
 public interface AuthService {
 
-    LoginUser register(RegisterRequest request);
+    default LoginUser register(RegisterRequest request) {
+        return register(request, null);
+    }
 
-    LoginResponse login(LoginRequest request);
+    LoginUser register(RegisterRequest request, String guestToken);
+
+    default LoginResponse login(LoginRequest request) {
+        return login(request, null);
+    }
+
+    LoginResponse login(LoginRequest request, String guestToken);
+
+    LoginUser guest();
+
+    void guestLogout(String token);
 
     void logout();
 

@@ -3,6 +3,7 @@ package com.campus.convert.security;
 import com.campus.convert.common.BaseContext;
 import com.campus.convert.common.BizException;
 import com.campus.convert.common.ResultCode;
+import com.campus.convert.service.GuestSessionService;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -23,6 +24,7 @@ import java.util.List;
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
     private final JwtUtil jwtUtil;
+    private final GuestSessionService guestSessionService;
 
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response,
@@ -35,6 +37,10 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                     String role = jwtUtil.getRole(token);
                     BaseContext.setUserId(userId);
                     BaseContext.setUserRole(role);
+                    if (jwtUtil.isGuest(token)) {
+                        // 访客请求触达：刷新活跃时间；PENDING_DELETE 时自动恢复
+                        guestSessionService.touch(jwtUtil.getGuestSessionId(token), userId);
+                    }
                     UsernamePasswordAuthenticationToken authentication =
                             new UsernamePasswordAuthenticationToken(userId, null,
                                     List.of(new SimpleGrantedAuthority("ROLE_" + role)));

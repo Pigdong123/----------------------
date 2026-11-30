@@ -1,7 +1,12 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
+import '../core/state/app_scope.dart';
 import '../core/utils/constants.dart';
 import '../core/utils/permissions.dart';
+import '../models/models.dart';
+import '../services/system_service.dart';
 import 'files_screen.dart';
 import 'notifications_screen.dart';
 import 'offline_screen.dart';
@@ -16,8 +21,11 @@ class HomeShell extends StatefulWidget {
   State<HomeShell> createState() => _HomeShellState();
 }
 
-class _HomeShellState extends State<HomeShell> {
+class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
   int _index = 0;
+  SystemLimits? _limits;
+  Timer? _limitsTimer;
+  final SystemService _systemService = SystemService();
 
   static const _titles = ['上传转换', '转换任务', '我的文件', '离线工具', '我的'];
   static const _pages = [
@@ -31,9 +39,72 @@ class _HomeShellState extends State<HomeShell> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       AppPermissions.ensureAndroidPermissions();
     });
+    _loadLimits();
+    _limitsTimer = Timer.periodic(const Duration(seconds: 10), (_) {
+      _loadLimits();
+    });
+  }
+
+  @override
+  void dispose() {
+    _limitsTimer?.cancel();
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.detached) {
+      try {
+        final session = AppScope.read(context);
+        if (session.isGuest) {
+          session.logout();
+        }
+      } catch (_) {
+        // 应用退出阶段上下文可能已失效，Web 端由 sendBeacon 兜底
+      }
+    }
+  }
+
+  Future<void> _loadLimits() async {
+    try {
+      final limits = await _systemService.limits();
+      if (mounted) setState(() => _limits = limits);
+    } catch (_) {
+      // 限制信息失败不阻断主流程
+    }
+  }
+
+  Widget _limitsBar() {
+    final limits = _limits;
+    if (limits == null) return const SizedBox.shrink();
+    final scheme = Theme.of(context).colorScheme;
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      color: scheme.surfaceContainerHighest,
+      child: Row(
+        children: [
+          Icon(Icons.speed, size: 18, color: scheme.onSurfaceVariant),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              '并发 ${limits.running}/${limits.roleLimit} · 排队 ${limits.queued}/${limits.redline}',
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+          ),
+          if (limits.queued >= limits.redline)
+            Text(
+              '可切离线端',
+              style: TextStyle(color: scheme.error, fontSize: 12),
+            ),
+        ],
+      ),
+    );
   }
 
   void _openNotifications() {
@@ -45,7 +116,12 @@ class _HomeShellState extends State<HomeShell> {
   @override
   Widget build(BuildContext context) {
     final wide = MediaQuery.sizeOf(context).width >= 900;
-    final body = IndexedStack(index: _index, children: _pages);
+    final body = Column(
+      children: [
+        _limitsBar(),
+        Expanded(child: IndexedStack(index: _index, children: _pages)),
+      ],
+    );
 
     return Scaffold(
       appBar: AppBar(

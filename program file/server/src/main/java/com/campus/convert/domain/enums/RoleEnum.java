@@ -5,6 +5,7 @@ import lombok.Getter;
 @Getter
 public enum RoleEnum {
 
+    GUEST("访客"),
     STUDENT("学生"),
     TEACHER("教师/助教"),
     COURSE_ADMIN("课程管理员/教务"),

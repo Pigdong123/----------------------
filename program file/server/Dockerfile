@@ -1,6 +1,7 @@
 # ---------- 构建阶段：Maven 打包，无需本机预先 mvn package ----------
 FROM maven:3.9-eclipse-temurin-17 AS build
 WORKDIR /build
+COPY maven-settings.xml /root/.m2/settings.xml
 COPY pom.xml .
 RUN mvn -q -B dependency:go-offline || true
 COPY src ./src

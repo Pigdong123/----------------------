@@ -47,14 +47,18 @@ campus:
     tesseract-lang: ${CAMPUS_ENGINE_TESSERACT_LANG:chi_sim+eng}
     pix2tex-path: ${CAMPUS_ENGINE_PIX2TEX_PATH:pix2tex}
     task-timeout-minutes: 30
-    max-concurrent-tasks: 4
+    # 全局并发=1；会员预留 3，游客只受全局限制
+    max-concurrent-tasks: ${CAMPUS_ENGINE_MAX_CONCURRENT:1}
+    member-max-concurrent: ${CAMPUS_ENGINE_MEMBER_MAX_CONCURRENT:3}
     poll-interval-ms: ${CAMPUS_ENGINE_POLL_INTERVAL_MS:2000}
     qc:
       provider: ${CAMPUS_ENGINE_QC_PROVIDER:rule}
   queue:
     provider: ${CAMPUS_QUEUE_PROVIDER:redis}
     redis-key: campus:task:queue
-    max-dispatch-per-poll: 4
+    max-dispatch-per-poll: 1
+    redline: ${CAMPUS_QUEUE_REDLINE:200}
+    guest-jump-limit: ${CAMPUS_QUEUE_GUEST_JUMP_LIMIT:20}
   ai:
     enabled: ${CAMPUS_AI_ENABLED:true}
     provider: ${CAMPUS_AI_PROVIDER:rule}
@@ -66,6 +70,12 @@ campus:
     default-daily-limit: ${CAMPUS_QUOTA_DAILY_LIMIT:20}
     default-storage-limit: ${CAMPUS_QUOTA_STORAGE_LIMIT:1GB}
     max-file-size: ${CAMPUS_QUOTA_MAX_FILE_SIZE:200MB}
+  guest:
+    recent-limit: ${CAMPUS_GUEST_RECENT_LIMIT:20}
+    data-ttl-hours: ${CAMPUS_GUEST_DATA_TTL_HOURS:24}
+    pending-delete-minutes: ${CAMPUS_GUEST_PENDING_DELETE_MINUTES:10}
+    pending-scan-ms: ${CAMPUS_GUEST_PENDING_SCAN_MS:60000}
+    cleanup-cron: "${CAMPUS_GUEST_CLEANUP_CRON:0 0 * * * *}"
   task:
     max-retry: ${CAMPUS_TASK_MAX_RETRY:3}
   rate-limit:

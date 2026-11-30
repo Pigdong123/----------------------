@@ -1,10 +1,14 @@
 package com.campus.convert.queue;
 
 import com.campus.convert.common.BizException;
+import com.campus.convert.config.ConversionConcurrencyLimiter;
 import com.campus.convert.domain.entity.ConvertTask;
 import com.campus.convert.domain.entity.FileRecord;
+import com.campus.convert.domain.entity.User;
+import com.campus.convert.domain.enums.RoleEnum;
 import com.campus.convert.domain.enums.TaskStatusEnum;
 import com.campus.convert.engine.EngineRegistry;
+import com.campus.convert.mapper.UserMapper;
 import com.campus.convert.engine.qc.QcChecker;
 import com.campus.convert.service.FileService;
 import com.campus.convert.service.NotificationService;
@@ -38,6 +42,8 @@ public class TaskDispatcher {
     private final FileService fileService;
     private final NotificationService notificationService;
     private final StorageService storageService;
+    private final UserMapper userMapper;
+    private final ConversionConcurrencyLimiter concurrencyLimiter;
 
     /**
      * 从队列取出一个任务并异步执行（由 TaskPollScheduler 或管理端手动触发）
@@ -60,7 +66,18 @@ public class TaskDispatcher {
                 log.warn("跳过非排队状态任务: taskId={}, status={}", fresh.getId(), fresh.getStatus());
                 return;
             }
-            execute(fresh);
+            User owner = userMapper.selectById(fresh.getUserId());
+            String role = owner == null ? RoleEnum.STUDENT.name() : owner.getRole();
+            if (!concurrencyLimiter.tryAcquire(role)) {
+                // 全局并发已满：重新入队，等待下一次轮询
+                taskQueue.enqueue(fresh);
+                return;
+            }
+            try {
+                execute(fresh);
+            } finally {
+                concurrencyLimiter.release(role);
+            }
         } catch (BizException e) {
             log.warn("任务不存在或无法执行: taskId={}, reason={}", dequeued.getId(), e.getMessage());
         }
@@ -77,6 +94,12 @@ public class TaskDispatcher {
             ConvertTask converted = engineRegistry.execute(task);
             outputPath = converted.getOutputPath();
 
+            // 访客注销可能已把任务取消；取消后丢弃产物，不再进入质检/成功
+            if (TaskStatusEnum.CANCELLED.name().equals(taskService.getEntity(task.getId()).getStatus())) {
+                cleanup(outputPath);
+                return;
+            }
+
             taskService.markQc(task.getId());
             boolean passed = qcChecker.check(converted);
             if (!passed) {
@@ -85,6 +108,10 @@ public class TaskDispatcher {
                 return;
             }
 
+            if (TaskStatusEnum.CANCELLED.name().equals(taskService.getEntity(task.getId()).getStatus())) {
+                cleanup(outputPath);
+                return;
+            }
             FileRecord result = fileService.registerResult(converted, outputPath);
             taskService.markSuccess(task.getId(), result.getId());
             notifySuccess(task.getId());

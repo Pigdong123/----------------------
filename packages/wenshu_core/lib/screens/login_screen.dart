@@ -67,6 +67,10 @@ class _LoginScreenState extends State<LoginScreen> {
         showSnack(context, '注册成功，请登录');
       } else {
         await session.login(username, password);
+        if (!mounted) return;
+        if (Navigator.of(context).canPop()) {
+          Navigator.of(context).pop();
+        }
       }
     } on ApiException catch (error) {
       if (mounted) setState(() => _error = error.message);

@@ -33,6 +33,9 @@ public class ConvertTask implements Serializable {
 
     private Integer retryCount;
 
+    /** 游客任务被会员任务插队计数；达到阈值后提升优先级 */
+    private Integer jumpCount;
+
     /** 转换产物文件ID（成功后由 FileService 登记生成） */
     private Long resultFileId;
 

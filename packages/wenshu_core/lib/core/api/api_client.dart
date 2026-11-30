@@ -80,13 +80,18 @@ class ApiClient {
     String path, {
     Object? data,
     Map<String, dynamic>? query,
+    Map<String, String>? headers,
   }) async {
     try {
+      final merged = <String, String>{
+        ...?_authHeaders,
+        ...?headers,
+      };
       final response = await _dio.post<dynamic>(
         path,
         data: data,
         queryParameters: query,
-        options: Options(headers: _authHeaders),
+        options: Options(headers: merged.isEmpty ? null : merged),
       );
       return _unwrap(response);
     } on DioException catch (error) {

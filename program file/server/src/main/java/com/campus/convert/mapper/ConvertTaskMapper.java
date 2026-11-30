@@ -87,4 +87,14 @@ public interface ConvertTaskMapper extends BaseMapper<ConvertTask> {
     @Select("SELECT COUNT(*) FROM convert_task WHERE source_file_id = #{fileId} " +
             "AND status IN ('PENDING_VALIDATE','QUEUED','CONVERTING','QC','RETRYABLE')")
     long countActiveBySourceFile(@Param("fileId") Long fileId);
+
+    /** 排队中的游客任务（用于插队计数与优先级提升） */
+    @Select("SELECT t.* FROM convert_task t JOIN sys_user u ON u.id = t.user_id " +
+            "WHERE t.status = 'QUEUED' AND u.role = 'GUEST' ORDER BY t.created_at ASC")
+    List<ConvertTask> selectQueuedGuestTasks();
+
+    /** 访客注销时先取消所有排队/运行中任务（不经过状态机，确保兜底可执行） */
+    @Update("UPDATE convert_task SET status = 'CANCELLED' WHERE user_id = #{userId} " +
+            "AND status IN ('PENDING_VALIDATE','QUEUED','CONVERTING','QC','RETRYABLE')")
+    int cancelActiveByUser(@Param("userId") Long userId);
 }

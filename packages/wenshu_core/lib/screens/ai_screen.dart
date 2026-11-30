@@ -1,9 +1,11 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../core/api/api_exception.dart';
+import '../core/state/app_scope.dart';
 import '../core/utils/json_utils.dart';
 import '../core/widgets/common_widgets.dart';
 import '../services/ai_service.dart';
+import 'login_screen.dart';
 
 class AiScreen extends StatefulWidget {
   const AiScreen({super.key});
@@ -85,6 +87,32 @@ class _AiScreenState extends State<AiScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final session = AppScope.of(context);
+    if (session.isGuest) {
+      return Scaffold(
+        appBar: AppBar(title: const Text('AI 助手')),
+        body: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(Icons.lock_outline, size: 48),
+                const SizedBox(height: 12),
+                const Text('登录后可使用 AI 助手（访客可继续使用上传与转换）'),
+                const SizedBox(height: 16),
+                FilledButton(
+                  onPressed: () => Navigator.of(context).push(
+                    MaterialPageRoute(builder: (_) => const LoginScreen()),
+                  ),
+                  child: const Text('登录 / 注册'),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
     final enabled = asBool(_status['enabled']);
     final provider = asString(_status['provider'], 'rule');
     return Scaffold(

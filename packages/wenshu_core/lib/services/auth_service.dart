@@ -5,10 +5,20 @@ import '../models/models.dart';
 class AuthService {
   final ApiClient _api = ApiClient.instance;
 
-  Future<LoginResponse> login(String username, String password) async {
+  Future<User> guest() async =>
+      User.fromJson(asMap(await _api.post('/auth/guest')));
+
+  Future<LoginResponse> login(
+    String username,
+    String password, {
+    String? guestToken,
+  }) async {
     final data = await _api.post(
       '/auth/login',
       data: {'username': username, 'password': password},
+      headers: guestToken == null || guestToken.isEmpty
+          ? null
+          : {'X-Guest-Token': guestToken},
     );
     return LoginResponse.fromJson(asMap(data));
   }
@@ -17,6 +27,7 @@ class AuthService {
     required String username,
     required String password,
     String? role,
+    String? guestToken,
   }) async {
     final data = await _api.post(
       '/auth/register',
@@ -25,6 +36,9 @@ class AuthService {
         'password': password,
         if (role != null && role.isNotEmpty) 'role': role,
       },
+      headers: guestToken == null || guestToken.isEmpty
+          ? null
+          : {'X-Guest-Token': guestToken},
     );
     return User.fromJson(asMap(data));
   }
@@ -33,5 +47,9 @@ class AuthService {
 
   Future<void> logout() async {
     await _api.post('/auth/logout');
+  }
+
+  Future<void> guestLogout(String token) async {
+    await _api.post('/auth/guest/logout', query: {'token': token});
   }
 }

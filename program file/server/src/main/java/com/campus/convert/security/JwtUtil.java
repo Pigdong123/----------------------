@@ -41,6 +41,41 @@ public class JwtUtil {
     }
 
     /**
+     * 访客令牌：不设固定过期，由 guest_session 状态与服务端校验控制注销/恢复。
+     */
+    public String generateGuestToken(Long userId, Long sessionId, String jti) {
+        Date now = new Date();
+        return Jwts.builder()
+                .id(jti)
+                .subject(String.valueOf(userId))
+                .claim("username", "guest")
+                .claim("role", "GUEST")
+                .claim("guest", true)
+                .claim("sid", sessionId)
+                .issuedAt(now)
+                .signWith(key)
+                .compact();
+    }
+
+    public boolean isGuest(String token) {
+        return isGuest(parseToken(token));
+    }
+
+    public boolean isGuest(Claims claims) {
+        return Boolean.TRUE.equals(claims.get("guest", Boolean.class))
+                || "GUEST".equals(claims.get("role", String.class));
+    }
+
+    public Long getGuestSessionId(String token) {
+        return getGuestSessionId(parseToken(token));
+    }
+
+    public Long getGuestSessionId(Claims claims) {
+        Object sid = claims.get("sid");
+        return sid == null ? null : ((Number) sid).longValue();
+    }
+
+    /**
      * 生成短期下载令牌：绑定用户与产物文件，并带 jti 供一次性消费。
      */
     public String generateDownloadToken(Long userId, Long fileId) {

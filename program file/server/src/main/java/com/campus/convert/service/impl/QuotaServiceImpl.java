@@ -1,9 +1,11 @@
 package com.campus.convert.service.impl;
 
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
+import com.campus.convert.common.BaseContext;
 import com.campus.convert.common.BizException;
 import com.campus.convert.common.ResultCode;
 import com.campus.convert.domain.entity.Quota;
+import com.campus.convert.domain.enums.RoleEnum;
 import com.campus.convert.mapper.QuotaMapper;
 import com.campus.convert.service.QuotaService;
 import lombok.RequiredArgsConstructor;
@@ -64,6 +66,9 @@ public class QuotaServiceImpl implements QuotaService {
 
     @Override
     public void checkAndConsume(Long userId) {
+        if (isGuest()) {
+            return; // 游客不限转换次数
+        }
         // 先确保配额行存在且已完成跨日重置，再用单条原子 UPDATE 消费，杜绝并发超额
         getOrInit(userId);
         if (quotaMapper.consumeOne(userId) == 0) {
@@ -73,12 +78,18 @@ public class QuotaServiceImpl implements QuotaService {
 
     @Override
     public void refundOne(Long userId) {
+        if (isGuest()) {
+            return;
+        }
         getOrInit(userId);
         quotaMapper.refundOne(userId);
     }
 
     @Override
     public void assertStorageAvailable(Long userId, long size) {
+        if (isGuest()) {
+            return; // 游客存储由 20 条/24h 清理兜底
+        }
         Quota quota = getOrInit(userId);
         long used = quota.getUsedStorage() == null ? 0L : quota.getUsedStorage();
         if (used + size > quota.getStorageLimit()) {
@@ -95,9 +106,16 @@ public class QuotaServiceImpl implements QuotaService {
 
     @Override
     public int remaining(Long userId) {
+        if (isGuest()) {
+            return -1; // 客户端展示“不限”
+        }
         Quota quota = getOrInit(userId);
         int used = quota.getUsedCount() == null ? 0 : quota.getUsedCount();
         return Math.max(0, quota.getDailyLimit() - used);
+    }
+
+    private boolean isGuest() {
+        return RoleEnum.GUEST.name().equals(BaseContext.getUserRole());
     }
 
     @Override

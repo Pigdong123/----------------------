@@ -11,6 +11,7 @@ import '../core/widgets/common_widgets.dart';
 import '../models/models.dart';
 import '../services/file_service.dart';
 import '../services/task_service.dart';
+import 'offline_screen.dart';
 import 'task_detail_screen.dart';
 
 class UploadScreen extends StatefulWidget {
@@ -27,6 +28,7 @@ class _UploadScreenState extends State<UploadScreen> {
   bool _picking = false;
   bool _uploading = false;
   bool _creating = false;
+  bool _batchBusy = false;
   double? _progress;
   String? _error;
   String? _fileName;
@@ -128,11 +130,103 @@ class _UploadScreenState extends State<UploadScreen> {
       setState(() => _created = task);
       showSnack(context, '任务 #${task.id} 已创建');
     } on ApiException catch (error) {
-      if (mounted) setState(() => _error = error.message);
+      if (error.code == 1012) {
+        await _showQueueFull(error.message);
+      } else if (mounted) {
+        setState(() => _error = error.message);
+      }
     } catch (error) {
       if (mounted) setState(() => _error = '创建任务失败：$error');
     } finally {
       if (mounted) setState(() => _creating = false);
+    }
+  }
+
+  Future<void> _showQueueFull(String message) async {
+    if (!mounted) return;
+    final go = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('队列繁忙'),
+        content: Text(message),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('知道了'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('去离线页'),
+          ),
+        ],
+      ),
+    );
+    if (go == true && mounted) {
+      Navigator.of(context).push(
+        MaterialPageRoute(builder: (_) => const OfflineScreen()),
+      );
+    }
+  }
+
+  Future<void> _pickBatch() async {
+    await AppPermissions.ensureAndroidPermissions();
+    setState(() {
+      _batchBusy = true;
+      _error = null;
+    });
+    try {
+      final files = await FilePicker.pickFiles(
+        dialogTitle: '批量选择课程资源',
+        type: FileType.custom,
+        allowedExtensions: allowedExtensions,
+      );
+      if (files.isEmpty) return;
+      var ok = 0;
+      var failed = 0;
+      for (final file in files) {
+        final size = file.lengthSync() ?? await file.length() ?? 0;
+        if (size > maxUploadBytes) {
+          failed++;
+          continue;
+        }
+        final path = file.path;
+        final bytes = path == null ? await file.readAsBytes() : null;
+        try {
+          final upload = await _fileService.upload(
+            name: file.name,
+            path: path,
+            bytes: bytes,
+          );
+          final candidates = upload.recommendedFormats.isNotEmpty
+              ? upload.recommendedFormats
+              : (targetFormatsByExt[upload.ext] ?? const <String>[]);
+          if (candidates.isEmpty) {
+            failed++;
+            continue;
+          }
+          await _taskService.create(
+            sourceFileId: upload.fileId,
+            targetFormat: candidates.first,
+            params: defaultParamsFor(candidates.first),
+          );
+          ok++;
+        } on ApiException catch (error) {
+          if (error.code == 1012) {
+            await _showQueueFull(error.message);
+            break;
+          }
+          failed++;
+        } catch (_) {
+          failed++;
+        }
+      }
+      if (mounted) {
+        showSnack(context, '批量提交完成：成功 $ok，失败 $failed（按队列顺序执行）');
+      }
+    } catch (error) {
+      if (mounted) setState(() => _error = '批量选择失败：$error');
+    } finally {
+      if (mounted) setState(() => _batchBusy = false);
     }
   }
 
@@ -159,10 +253,29 @@ class _UploadScreenState extends State<UploadScreen> {
                 style: Theme.of(context).textTheme.bodySmall,
               ),
               const SizedBox(height: 12),
-              OutlinedButton.icon(
-                onPressed: _picking || _uploading ? null : _pickFile,
-                icon: const Icon(Icons.attach_file),
-                label: Text(_picking ? '正在打开文件选择器…' : '选择文件'),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  OutlinedButton.icon(
+                    onPressed: _picking || _uploading ? null : _pickFile,
+                    icon: const Icon(Icons.attach_file),
+                    label: Text(_picking ? '正在打开文件选择器…' : '选择文件'),
+                  ),
+                  TextButton.icon(
+                    onPressed: _picking || _uploading || _batchBusy
+                        ? null
+                        : _pickBatch,
+                    icon: _batchBusy
+                        ? const SizedBox(
+                            width: 16,
+                            height: 16,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : const Icon(Icons.library_add_outlined),
+                    label: Text(_batchBusy ? '批量提交中…' : '批量提交（顺序）'),
+                  ),
+                ],
               ),
               if (_fileName != null) ...[
                 const SizedBox(height: 12),
@@ -212,7 +325,9 @@ class _UploadScreenState extends State<UploadScreen> {
                       ),
                     ),
                     Text(
-                      '剩余配额 ${upload.remainingQuota}',
+                      upload.remainingQuota < 0
+                          ? '剩余配额 不限'
+                          : '剩余配额 ${upload.remainingQuota}',
                       style: Theme.of(context).textTheme.bodySmall,
                     ),
                   ],

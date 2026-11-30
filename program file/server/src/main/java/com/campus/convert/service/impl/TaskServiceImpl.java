@@ -13,10 +13,12 @@ import com.campus.convert.domain.dto.TaskResponse;
 import com.campus.convert.domain.entity.ConvertTask;
 import com.campus.convert.domain.entity.FileRecord;
 import com.campus.convert.domain.entity.FormatTemplate;
+import com.campus.convert.domain.enums.RoleEnum;
 import com.campus.convert.domain.enums.TaskStatusEnum;
 import com.campus.convert.mapper.ConvertTaskMapper;
 import com.campus.convert.mapper.FileRecordMapper;
 import com.campus.convert.queue.TaskQueue;
+import com.campus.convert.security.DownloadTokenStore;
 import com.campus.convert.security.JwtUtil;
 import com.campus.convert.service.FileService;
 import com.campus.convert.service.FormatCatalogService;
@@ -59,6 +61,8 @@ public class TaskServiceImpl implements TaskService {
     private final TaskQueue taskQueue;
     private final StorageService storageService;
     private final JwtUtil jwtUtil;
+    private final DownloadTokenStore downloadTokenStore;
+    private final GuestPriorityService guestPriorityService;
     private final AiService aiService;
     private final ObjectMapper objectMapper;
 
@@ -67,6 +71,9 @@ public class TaskServiceImpl implements TaskService {
 
     @Value("${campus.task.max-retry:3}")
     private int maxRetry;
+
+    @Value("${campus.queue.redline:200}")
+    private int queueRedline;
 
     @Override
     public TaskResponse create(TaskCreateRequest request) {
@@ -93,8 +100,15 @@ public class TaskServiceImpl implements TaskService {
                     "该转换当前不可用（引擎未安装或未就绪）：" + source.getExt() + " → " + targetFormat);
         }
 
+        if (taskQueue.queuedCount() >= queueRedline) {
+            throw new BizException(ResultCode.QUEUE_FULL,
+                    "当前排队较多（" + taskQueue.queuedCount() + "/" + queueRedline
+                            + "），推荐使用 Windows/Android 离线转换");
+        }
+
         // 校验通过后再消耗配额，避免无效任务占用额度
         quotaService.checkAndConsume(userId);
+        boolean guest = RoleEnum.GUEST.name().equals(BaseContext.getUserRole());
 
         ConvertTask task = new ConvertTask();
         task.setUserId(userId);
@@ -102,8 +116,9 @@ public class TaskServiceImpl implements TaskService {
         task.setTargetFormat(targetFormat);
         task.setParams(toJson(request.getParams()));
         task.setStatus(TaskStatusEnum.PENDING_VALIDATE.name());
-        task.setPriority(0);
+        task.setPriority(guest ? -1 : 0);
         task.setRetryCount(0);
+        task.setJumpCount(0);
         task.setCreatedAt(LocalDateTime.now());
 
         try {
@@ -111,6 +126,10 @@ public class TaskServiceImpl implements TaskService {
             updateStatus(task.getId(), TaskStatusEnum.QUEUED);
             ConvertTask queued = getEntity(task.getId());
             taskQueue.enqueue(queued);
+            if (!guest) {
+                // 会员任务入队：累计游客被插队次数，达到阈值后提升游客优先级
+                guestPriorityService.bumpQueuedGuests();
+            }
             return toResponse(queued);
         } catch (RuntimeException e) {
             // 入队/落库失败时回滚配额并清理半成品任务，避免"幽灵任务"占用额度
@@ -365,7 +384,10 @@ public class TaskServiceImpl implements TaskService {
         boolean downloadable = TaskStatusEnum.SUCCESS.name().equals(task.getStatus())
                 || TaskStatusEnum.DOWNLOADED.name().equals(task.getStatus());
         if (downloadable && task.getResultFileId() != null) {
-            response.setDownloadToken(jwtUtil.generateDownloadToken(task.getUserId(), task.getResultFileId()));
+            String downloadToken = jwtUtil.generateDownloadToken(task.getUserId(), task.getResultFileId());
+            response.setDownloadToken(downloadToken);
+            JwtUtil.DownloadToken parsed = jwtUtil.parseDownloadToken(downloadToken);
+            downloadTokenStore.register(parsed.jti(), task.getUserId());
         }
         if (StringUtils.hasText(task.getErrorMsg())) {
             response.setDiagnosis(aiService.diagnose(task.getErrorMsg()));

@@ -9,13 +9,28 @@ CREATE TABLE sys_user (
     id BIGINT AUTO_INCREMENT PRIMARY KEY,
     username VARCHAR(50) NOT NULL UNIQUE COMMENT '用户名',
     password_hash VARCHAR(100) NOT NULL COMMENT 'BCrypt 密码哈希',
-    role VARCHAR(20) NOT NULL DEFAULT 'STUDENT' COMMENT '角色：STUDENT/TEACHER/COURSE_ADMIN/OPS/SYS_ADMIN',
+    role VARCHAR(20) NOT NULL DEFAULT 'STUDENT' COMMENT '角色：GUEST/STUDENT/TEACHER/COURSE_ADMIN/OPS/SYS_ADMIN',
     quota INT NOT NULL DEFAULT 20 COMMENT '每日转换配额',
     enabled TINYINT NOT NULL DEFAULT 1 COMMENT '是否启用',
     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     deleted TINYINT NOT NULL DEFAULT 0 COMMENT '逻辑删除'
 ) COMMENT '用户表';
+
+-- 访客会话（令牌不设固定过期；服务端状态控制注销/恢复/清理）
+CREATE TABLE guest_session (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    user_id BIGINT NOT NULL COMMENT '访客用户',
+    token_id VARCHAR(64) NOT NULL COMMENT 'JWT jti',
+    status VARCHAR(20) NOT NULL DEFAULT 'ACTIVE' COMMENT 'ACTIVE/PENDING_DELETE/DELETED',
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    last_active_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    pending_delete_at DATETIME NULL COMMENT '进入待注销时间',
+    deleted_at DATETIME NULL,
+    UNIQUE KEY uk_guest_token (token_id),
+    INDEX idx_guest_user (user_id),
+    INDEX idx_guest_pending (status, pending_delete_at)
+) COMMENT '访客会话表';
 
 -- 文件记录表（对应 File：id, user_id, original_name, storage_path, mime, size, hash, status, expire_at）
 CREATE TABLE file_record (
@@ -45,6 +60,7 @@ CREATE TABLE convert_task (
     priority INT NOT NULL DEFAULT 0 COMMENT '优先级，数值越大越优先',
     error_msg VARCHAR(1000) COMMENT '失败原因（用户可读）',
     retry_count INT NOT NULL DEFAULT 0 COMMENT '已重试次数',
+    jump_count INT NOT NULL DEFAULT 0 COMMENT '游客被插队计数',
     result_file_id BIGINT COMMENT '转换产物文件ID（成功后登记）',
     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     started_at DATETIME COMMENT '开始转换时间',
