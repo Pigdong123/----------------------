@@ -1,0 +1,58 @@
+name: Backend & Vue CI
+
+on:
+  push:
+    paths:
+      - 'program file/**'
+      - '.github/workflows/backend.yml'
+  pull_request:
+    paths:
+      - 'program file/**'
+      - '.github/workflows/backend.yml'
+
+jobs:
+  server-test:
+    name: mvn test (Spring Boot)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: 'program file/server'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: maven
+      - name: Run unit tests
+        run: mvn -B --no-transfer-progress test
+      - name: Package jar (skip tests, already run)
+        run: mvn -B --no-transfer-progress -DskipTests package
+      - uses: actions/upload-artifact@v4
+        with:
+          name: campus-format-server-jar
+          path: 'program file/server/target/campus-format-server.jar'
+          if-no-files-found: warn
+
+  web-build:
+    name: npm build (Vue 3)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: 'program file/web'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: 'program file/web/package-lock.json'
+      - name: Install dependencies
+        run: npm ci --no-audit --no-fund
+      - name: Build
+        run: npm run build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: campus-format-web-dist
+          path: 'program file/web/dist'
+          if-no-files-found: warn

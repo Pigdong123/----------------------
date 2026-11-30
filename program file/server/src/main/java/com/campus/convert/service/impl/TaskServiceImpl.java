@@ -19,6 +19,7 @@ import com.campus.convert.mapper.FileRecordMapper;
 import com.campus.convert.queue.TaskQueue;
 import com.campus.convert.security.JwtUtil;
 import com.campus.convert.service.FileService;
+import com.campus.convert.service.FormatCatalogService;
 import com.campus.convert.service.FormatTemplateService;
 import com.campus.convert.service.QuotaService;
 import com.campus.convert.service.TaskService;
@@ -52,6 +53,7 @@ public class TaskServiceImpl implements TaskService {
     private final ConvertTaskMapper convertTaskMapper;
     private final FileRecordMapper fileRecordMapper;
     private final FormatTemplateService formatTemplateService;
+    private final FormatCatalogService formatCatalogService;
     private final QuotaService quotaService;
     private final FileService fileService;
     private final TaskQueue taskQueue;
@@ -84,6 +86,11 @@ public class TaskServiceImpl implements TaskService {
         if (template == null) {
             throw new BizException(ResultCode.FORMAT_NOT_SUPPORTED,
                     "暂不支持 " + source.getExt() + " → " + targetFormat);
+        }
+        // 模板存在 ≠ 能转：引擎没装/不健康时直接拦下，避免建出必然失败的任务
+        if (!formatCatalogService.isAvailable(source.getExt(), targetFormat)) {
+            throw new BizException(ResultCode.FORMAT_NOT_SUPPORTED,
+                    "该转换当前不可用（引擎未安装或未就绪）：" + source.getExt() + " → " + targetFormat);
         }
 
         // 校验通过后再消耗配额，避免无效任务占用额度

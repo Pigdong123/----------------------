@@ -36,3 +36,9 @@ application-local.yml
 
 # Flutter DevTools 生成的本地配置（不参与构建）
 devtools_options.yaml
+
+# ---------- Flutter 共享包（packages/） ----------
+packages/*/.dart_tool/
+packages/*/build/
+packages/*/.packages
+packages/*/pubspec.lock

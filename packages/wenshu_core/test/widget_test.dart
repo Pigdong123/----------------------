@@ -1,8 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
-import 'package:wenshu/core/utils/constants.dart';
-import 'package:wenshu/core/widgets/common_widgets.dart';
+import 'package:wenshu_core/core/utils/constants.dart';
+import 'package:wenshu_core/core/widgets/common_widgets.dart';
 
 void main() {
   test('状态字典包含关键状态', () {

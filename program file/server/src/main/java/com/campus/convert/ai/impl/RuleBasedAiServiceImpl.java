@@ -1,9 +1,11 @@
 package com.campus.convert.ai.impl;
 
 import com.campus.convert.ai.AiService;
+import com.campus.convert.domain.dto.FormatOption;
 import com.campus.convert.domain.dto.RecommendResponse;
 import com.campus.convert.domain.entity.FileRecord;
 import com.campus.convert.mapper.FileRecordMapper;
+import com.campus.convert.service.FormatCatalogService;
 import com.campus.convert.service.FormatTemplateService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -26,6 +28,7 @@ import java.util.Map;
 public class RuleBasedAiServiceImpl implements AiService {
 
     private final FormatTemplateService formatTemplateService;
+    private final FormatCatalogService formatCatalogService;
     private final FileRecordMapper fileRecordMapper;
 
     @Value("${campus.ai.enabled:true}")
@@ -44,20 +47,25 @@ public class RuleBasedAiServiceImpl implements AiService {
     @Override
     public List<String> recommendFormats(String sourceExt) {
         String ext = normalize(sourceExt);
-        List<String> targets = formatTemplateService.listBySourceExt(ext).stream()
-                .map(t -> t.getTargetExt().toLowerCase(Locale.ROOT))
+        // 只推荐当前真正可用的目标（引擎已安装且健康），避免“能选但转不了”
+        List<String> targets = formatCatalogService.listBySource(ext).stream()
+                .filter(FormatOption::isAvailable)
+                .map(FormatOption::getTargetExt)
+                .map(target -> target.toLowerCase(Locale.ROOT))
                 .distinct()
                 .toList();
         if (!targets.isEmpty()) {
             return targets;
         }
-        // 兜底映射（需求第 11 节第一期格式范围）
+        // 兜底映射（需求第 11 节第一期格式范围），同样按可用性过滤
         Map<String, List<String>> fallback = Map.of(
                 "docx", List.of("pdf"), "doc", List.of("pdf"),
                 "pptx", List.of("pdf"), "ppt", List.of("pdf"),
                 "flac", List.of("mp3"), "wav", List.of("mp3"), "m4a", List.of("mp3"),
                 "png", List.of("webp"), "jpg", List.of("webp"), "jpeg", List.of("webp"));
-        return fallback.getOrDefault(ext, List.of());
+        return fallback.getOrDefault(ext, List.of()).stream()
+                .filter(target -> formatCatalogService.isAvailable(ext, target))
+                .toList();
     }
 
     @Override

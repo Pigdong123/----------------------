@@ -30,22 +30,9 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
-  flutter_localizations:
-    sdk: flutter
-  material_ui: ^1.1.0
-
-  # The following adds the Cupertino Icons font to your application.
-  # Use with the CupertinoIcons class for iOS style icons.
-  cupertino_icons: ^1.0.8
-  cupertino_ui: ^1.1.0
-  dio: ^5.11.1
-  shared_preferences: ^2.5.6
-  file_picker: ^13.4.1
-  path_provider: ^2.1.6
-  open_filex: ^5.0.0
-  image: ^4.3.0
-  permission_handler: ^12.0.1
-
+  # 三端共用同一套业务代码，避免三份副本漂移
+  wenshu_core:
+    path: ../packages/wenshu_core
 dev_dependencies:
   flutter_test:
     sdk: flutter

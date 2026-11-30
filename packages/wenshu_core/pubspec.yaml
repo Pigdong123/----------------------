@@ -1,0 +1,28 @@
+name: wenshu_core
+description: "文枢客户端共享业务层：API、模型、页面与通用组件（Web/Android/Windows 三端共用）"
+publish_to: 'none'
+version: 1.0.0
+
+environment:
+  sdk: ^3.14.0
+
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_localizations:
+    sdk: flutter
+  material_ui: ^1.1.0
+  cupertino_ui: ^1.1.0
+  cupertino_icons: ^1.0.8
+  dio: ^5.11.1
+  shared_preferences: ^2.5.6
+  file_picker: ^13.4.1
+  path_provider: ^2.1.6
+  open_filex: ^5.0.0
+  image: ^4.3.0
+  permission_handler: ^12.0.1
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0

@@ -39,6 +39,45 @@ public class FormatCatalogService {
     private final List<ConversionEngine> engines;
     private final ObjectMapper objectMapper;
 
+    /** 引擎健康检查结果缓存：外部进程探测开销大，30 秒内复用，避免每次上传/建任务都重启一遍 */
+    private static final long HEALTH_TTL_MS = 30_000L;
+    private final Map<ConversionEngine, Boolean> healthCache = new IdentityHashMap<>();
+    private volatile long healthCheckedAt = 0L;
+
+    private boolean isHealthy(ConversionEngine engine) {
+        long now = System.currentTimeMillis();
+        synchronized (healthCache) {
+            if (now - healthCheckedAt > HEALTH_TTL_MS) {
+                healthCache.clear();
+                healthCheckedAt = now;
+            }
+            return healthCache.computeIfAbsent(engine, ConversionEngine::healthCheck);
+        }
+    }
+
+    /**
+     * 判断单个"源 → 目标"组合当前是否可用（引擎已注册、支持该组合、健康检查通过）。
+     * 用于建任务前的拦截，避免用户选中"能选但转不了"的格式。
+     */
+    public boolean isAvailable(String sourceExt, String targetExt) {
+        String source = normalize(sourceExt);
+        String target = normalize(targetExt);
+        FormatTemplate template = formatTemplateService.resolve(source, target);
+        if (template == null) {
+            return false;
+        }
+        EngineType type;
+        try {
+            type = EngineType.fromCode(template.getEngine());
+        } catch (IllegalArgumentException e) {
+            return false;
+        }
+        return engines.stream().anyMatch(engine ->
+                engine.getType() == type
+                        && engine.supports(source, target)
+                        && isHealthy(engine));
+    }
+
     public FormatCatalogResponse catalog() {
         List<FormatOption> formats = listAll();
         Map<String, List<FormatOption>> grouped = formats.stream()
@@ -52,11 +91,9 @@ public class FormatCatalogService {
     }
 
     public List<FormatOption> listAll() {
-        // 同一次目录请求内缓存健康检查结果，避免对每个模板重复启动外部进程
-        Map<ConversionEngine, Boolean> healthCache = new IdentityHashMap<>();
         return formatTemplateService.listAll().stream()
                 .filter(t -> t.getEnabled() != null && t.getEnabled() == 1)
-                .map(t -> toOption(t, healthCache))
+                .map(this::toOption)
                 .filter(Objects::nonNull)
                 .sorted(Comparator.comparing(FormatOption::getCategory)
                         .thenComparing(FormatOption::getSourceExt)
@@ -71,7 +108,7 @@ public class FormatCatalogService {
                 .toList();
     }
 
-    private FormatOption toOption(FormatTemplate template, Map<ConversionEngine, Boolean> healthCache) {
+    private FormatOption toOption(FormatTemplate template) {
         EngineType type;
         try {
             type = EngineType.fromCode(template.getEngine());
@@ -88,7 +125,7 @@ public class FormatCatalogService {
         option.setAvailable(engines.stream().anyMatch(engine ->
                 engine.getType() == type
                         && engine.supports(option.getSourceExt(), option.getTargetExt())
-                        && healthCache.computeIfAbsent(engine, ConversionEngine::healthCheck)));
+                        && isHealthy(engine)));
         return option;
     }
 
