@@ -37,9 +37,11 @@ import java.util.concurrent.TimeUnit;
 @Slf4j
 public class DocumentConversionEngine implements ConversionEngine {
 
-    private static final Set<String> SOURCE_EXTS =
-            Set.of("doc", "docx", "ppt", "pptx", "pdf");
-    private static final Set<String> TARGET_EXTS = Set.of("pdf", "png", "jpg");
+    private static final Set<String> SOURCE_EXTS = Set.of(
+            "doc", "docx", "ppt", "pptx", "pdf",
+            "xlsx", "xls", "ods", "csv");
+    private static final Set<String> TARGET_EXTS = Set.of(
+            "pdf", "png", "jpg", "txt", "csv", "xlsx");
 
     @Value("${campus.engine.libreoffice-path:soffice}")
     private String libreofficePath;
@@ -83,6 +85,9 @@ public class DocumentConversionEngine implements ConversionEngine {
         log.info("文档转换开始: taskId={}, clarity={}, target={}, outDir={}",
                 task.getId(), clarity, targetExt, outDir);
 
+        // txt 必须显式指定 UTF-8 过滤器，否则 LibreOffice 用系统编码（中文会乱码）
+        String convertTo = "txt".equals(targetExt) ? "txt:Text (encoded):UTF8" : targetExt;
+
         List<String> command = new ArrayList<>();
         command.add(libreofficePath);
         command.add("--headless");
@@ -90,7 +95,7 @@ public class DocumentConversionEngine implements ConversionEngine {
         command.add("--nolockcheck");
         command.add("-env:UserInstallation=" + profileDir);
         command.add("--convert-to");
-        command.add(targetExt);
+        command.add(convertTo);
         command.add("--outdir");
         command.add(outDir.toString());
         command.add(sourcePath);

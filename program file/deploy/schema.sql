@@ -204,4 +204,14 @@ INSERT INTO format_template (source_ext, target_ext, engine, params_schema, enab
 ('mp4',  'mp3',   'FFMPEG', JSON_OBJECT('bitrate', JSON_OBJECT('type','enum','default','192k','enum','["128k","192k","256k","320k"]')), 1),
 -- 视频补充
 ('avi',  'mp4',   'FFMPEG', NULL, 1),
-('mp4',  'gif',   'FFMPEG', NULL, 1);
+('mp4',  'gif',   'FFMPEG', NULL, 1),
+-- ===== v4 扩展：LibreOffice 表格与文档导出 =====
+('xlsx', 'pdf',   'LIBREOFFICE', JSON_OBJECT('clarity', JSON_OBJECT('type','enum','default','standard','enum','["low","standard","high"]')), 1),
+('xls',  'pdf',   'LIBREOFFICE', JSON_OBJECT('clarity', JSON_OBJECT('type','enum','default','standard','enum','["low","standard","high"]')), 1),
+('ods',  'pdf',   'LIBREOFFICE', JSON_OBJECT('clarity', JSON_OBJECT('type','enum','default','standard','enum','["low","standard","high"]')), 1),
+('xlsx', 'csv',   'LIBREOFFICE', NULL, 1),
+('csv',  'xlsx',  'LIBREOFFICE', NULL, 1),
+('csv',  'pdf',   'LIBREOFFICE', JSON_OBJECT('clarity', JSON_OBJECT('type','enum','default','standard','enum','["low","standard","high"]')), 1),
+('docx', 'txt',   'LIBREOFFICE', NULL, 1),
+('docx', 'png',   'LIBREOFFICE', NULL, 1),
+('pptx', 'png',   'LIBREOFFICE', NULL, 1);
