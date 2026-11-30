@@ -70,13 +70,13 @@ class _TaskListScreenState extends State<TaskListScreen> {
     try {
       final bytes = await _service.download(task.id);
       final filename = 'result_${task.id}.${task.targetFormat}';
-      final path = await saveDownload(
+      final result = await saveDownload(
         bytes,
         filename,
         'application/octet-stream',
       );
       if (!mounted) return;
-      showSnack(context, path == null ? '已开始下载 $filename' : '已保存到 $path');
+      showSnack(context, result.message);
       _load(silent: true);
     } on ApiException catch (error) {
       if (mounted) showSnack(context, error.message);
