@@ -62,7 +62,7 @@ class FormatGrid extends StatelessWidget {
               final width = constraints.maxWidth;
               final columns = width >= 1100
                   ? 4
-                  : width >= 760
+                  : width >= 700
                   ? 3
                   : width >= 480
                   ? 2
@@ -77,7 +77,7 @@ class FormatGrid extends StatelessWidget {
                   for (var i = 0; i < options.length; i++)
                     SizedBox(
                       width: itemWidth,
-                      child: _FadeIn(
+                      child: FormatFadeIn(
                         delayMs: i * 35,
                         child: _FormatCard(option: options[i]),
                       ),
@@ -158,11 +158,11 @@ class _FormatCard extends StatelessWidget {
   }
 }
 
-class _FadeIn extends StatelessWidget {
+class FormatFadeIn extends StatelessWidget {
   final Widget child;
   final int delayMs;
 
-  const _FadeIn({required this.child, required this.delayMs});
+  const FormatFadeIn({super.key, required this.child, required this.delayMs});
 
   @override
   Widget build(BuildContext context) {

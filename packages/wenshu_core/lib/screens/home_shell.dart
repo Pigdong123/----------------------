@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../core/state/app_scope.dart';
 import '../core/state/home_controller.dart';
+import '../core/state/home_route.dart';
 import '../core/utils/constants.dart';
 import '../core/utils/permissions.dart';
 import '../core/widgets/home_app_bar.dart';
@@ -41,9 +42,17 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
   @override
   void initState() {
     super.initState();
+    final hash = homeRouteFragment();
+    _index = homeTabFromFragment(
+      hash.isNotEmpty
+          ? hash
+          : WidgetsBinding.instance.platformDispatcher.defaultRouteName,
+    );
+    HomeController.tabIndex.value = _index;
     WidgetsBinding.instance.addObserver(this);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       AppPermissions.ensureAndroidPermissions();
+      if (_index > 0) persistHomeRoute(_index);
     });
     _loadLimits();
     _limitsTimer = Timer.periodic(const Duration(seconds: 10), (_) {
@@ -64,12 +73,14 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     final target = HomeController.tabIndex.value;
     if (mounted && target != _index) {
       setState(() => _index = target);
+      persistHomeRoute(target);
     }
   }
 
   void _selectTab(int value) {
     HomeController.tabIndex.value = value;
     setState(() => _index = value);
+    persistHomeRoute(value);
   }
 
   @override
