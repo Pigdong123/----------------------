@@ -83,7 +83,12 @@ class FormatGrid extends StatelessWidget {
                         ),
                         child: FormatFadeIn(
                           delayMs: i * 35,
-                          child: _FormatCard(option: options[i]),
+                          child: _FormatCard(
+                            key: ValueKey(
+                              'format-${options[i].sourceExt}-${options[i].targetExt}',
+                            ),
+                            option: options[i],
+                          ),
                         ),
                       ),
                     ),
@@ -119,7 +124,7 @@ class FormatGrid extends StatelessWidget {
 class _FormatCard extends StatelessWidget {
   final FormatOption option;
 
-  const _FormatCard({required this.option});
+  const _FormatCard({super.key, required this.option});
 
   @override
   Widget build(BuildContext context) {
@@ -134,10 +139,43 @@ class _FormatCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              '${option.sourceExt.toUpperCase()} → ${option.targetExt.toUpperCase()}',
-              style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                fontWeight: FontWeight.w600,
+            Semantics(
+              label:
+                  '${option.sourceExt.toUpperCase()} → ${option.targetExt.toUpperCase()}',
+              child: ExcludeSemantics(
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Flexible(
+                      child: Text(
+                        option.sourceExt.toUpperCase(),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 4),
+                      child: Icon(
+                        Icons.arrow_forward,
+                        size: 14,
+                        color: scheme.onSurfaceVariant,
+                      ),
+                    ),
+                    Flexible(
+                      child: Text(
+                        option.targetExt.toUpperCase(),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
             const SizedBox(height: 4),

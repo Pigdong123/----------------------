@@ -1,4 +1,4 @@
-import 'package:flutter_test/flutter_test.dart';
+﻿import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:wenshu_core/core/state/app_route_observer.dart';
@@ -71,7 +71,7 @@ void main() {
     expect(find.text('向下滚动查看支持的格式'), findsOneWidget);
     expect(find.text('查看支持的格式'), findsOneWidget);
     expect(find.text('支持的格式'), findsNothing);
-    expect(find.text('PNG → WEBP'), findsNothing);
+    expect(find.byKey(const ValueKey('format-png-webp')), findsNothing);
 
     await tester.tap(find.text('查看支持的格式'));
     await tester.pump();
@@ -84,8 +84,8 @@ void main() {
     expect(find.text('支持的格式'), findsOneWidget);
     expect(find.text('文档'), findsOneWidget);
     expect(find.text('图片'), findsOneWidget);
-    expect(find.text('PNG → WEBP'), findsOneWidget);
-    expect(find.text('DOCX → PDF'), findsOneWidget);
+    expect(find.byKey(const ValueKey('format-png-webp')), findsOneWidget);
+    expect(find.byKey(const ValueKey('format-docx-pdf')), findsOneWidget);
     expect(find.text('共 2 种'), findsOneWidget);
   });
 
@@ -100,17 +100,17 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.text('PNG → WEBP'), findsNothing);
+    expect(find.byKey(const ValueKey('format-png-webp')), findsNothing);
 
     await tester.drag(find.byType(ListView), const Offset(0, -320));
     await tester.pumpAndSettle();
     expect(find.text('支持的格式'), findsOneWidget);
-    expect(find.text('PNG → WEBP'), findsOneWidget);
+    expect(find.byKey(const ValueKey('format-png-webp')), findsOneWidget);
 
     await tester.drag(find.byType(ListView), const Offset(0, 320));
     await tester.pumpAndSettle();
     expect(find.text('支持的格式'), findsOneWidget);
-    expect(find.text('PNG → WEBP'), findsOneWidget);
+    expect(find.byKey(const ValueKey('format-png-webp')), findsOneWidget);
   });
 
   testWidgets('leaving home collapses and return stays collapsed until scroll', (
@@ -126,7 +126,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('查看支持的格式'));
     await tester.pumpAndSettle();
-    expect(find.text('PNG → WEBP'), findsOneWidget);
+    expect(find.byKey(const ValueKey('format-png-webp')), findsOneWidget);
 
     HomeController.tabIndex.value = 1;
     await tester.pumpAndSettle();
@@ -140,7 +140,7 @@ void main() {
     await tester.drag(find.byType(ListView), const Offset(0, -320));
     await tester.pumpAndSettle();
     expect(find.text('支持的格式'), findsOneWidget);
-    expect(find.text('PNG → WEBP'), findsOneWidget);
+    expect(find.byKey(const ValueKey('format-png-webp')), findsOneWidget);
   });
 
   testWidgets('returning from a pushed page collapses formats until scroll', (
@@ -178,7 +178,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('查看支持的格式'));
     await tester.pumpAndSettle();
-    expect(find.text('PNG → WEBP'), findsOneWidget);
+    expect(find.byKey(const ValueKey('format-png-webp')), findsOneWidget);
 
     await tester.tap(find.text('push-page'));
     await tester.pumpAndSettle();
@@ -216,6 +216,6 @@ void main() {
     await tester.tap(find.text('重试'));
     await tester.pumpAndSettle();
     expect(find.text('支持的格式'), findsOneWidget);
-    expect(find.text('PNG → WEBP'), findsOneWidget);
+    expect(find.byKey(const ValueKey('format-png-webp')), findsOneWidget);
   });
 }
