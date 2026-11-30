@@ -29,7 +29,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
   Timer? _limitsTimer;
   final SystemService _systemService = SystemService();
 
-  static const _titles = ['上传转换', '转换任务', '我的文件', '离线工具', '我的'];
+  static const _titles = ['首页', '转换任务', '我的文件', '离线工具', '我的'];
   static const _pages = [
     UploadScreen(),
     TaskListScreen(),
@@ -161,9 +161,9 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
                   labelType: NavigationRailLabelType.all,
                   destinations: const [
                     NavigationRailDestination(
-                      icon: Icon(Icons.upload_file_outlined),
-                      selectedIcon: Icon(Icons.upload_file),
-                      label: Text('上传'),
+                      icon: Icon(Icons.home_outlined),
+                      selectedIcon: Icon(Icons.home),
+                      label: Text('首页'),
                     ),
                     NavigationRailDestination(
                       icon: Icon(Icons.list_alt_outlined),
@@ -199,9 +199,9 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
               onDestinationSelected: _selectTab,
               destinations: const [
                 NavigationDestination(
-                  icon: Icon(Icons.upload_file_outlined),
-                  selectedIcon: Icon(Icons.upload_file),
-                  label: '上传',
+                  icon: Icon(Icons.home_outlined),
+                  selectedIcon: Icon(Icons.home),
+                  label: '首页',
                 ),
                 NavigationDestination(
                   icon: Icon(Icons.list_alt_outlined),

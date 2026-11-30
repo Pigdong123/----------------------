@@ -59,6 +59,24 @@ const Map<String, Color> taskStatusColors = {
   'CANCELLED': Color(0xFF757575),
 };
 
+const Map<String, String> formatCategoryLabels = {
+  'document': '文档',
+  'audio': '音频',
+  'image': '图片',
+  'video': '视频',
+  'subtitle': '字幕',
+  'ocr': 'OCR',
+};
+
+const List<String> formatCategoryOrder = [
+  'document',
+  'audio',
+  'image',
+  'video',
+  'subtitle',
+  'ocr',
+];
+
 const Map<String, String> notificationTypeLabels = {
   'TASK_SUCCESS': '转换成功',
   'TASK_FAILED': '转换失败',

@@ -8,15 +8,19 @@ import '../core/utils/formatters.dart';
 import '../core/utils/json_utils.dart';
 import '../core/utils/permissions.dart';
 import '../core/widgets/common_widgets.dart';
+import '../core/widgets/format_grid.dart';
 import '../models/models.dart';
 import '../services/file_service.dart';
+import '../services/format_catalog_service.dart';
 import '../services/task_service.dart';
 import 'downloads_screen.dart';
 import 'offline_screen.dart';
 import 'task_detail_screen.dart';
 
 class UploadScreen extends StatefulWidget {
-  const UploadScreen({super.key});
+  final FormatCatalogService? formatService;
+
+  const UploadScreen({super.key, this.formatService});
 
   @override
   State<UploadScreen> createState() => _UploadScreenState();
@@ -25,6 +29,11 @@ class UploadScreen extends StatefulWidget {
 class _UploadScreenState extends State<UploadScreen> {
   final _fileService = FileService();
   final _taskService = TaskService();
+  late final FormatCatalogService _formatService;
+
+  FormatCatalog? _catalog;
+  bool _formatsLoading = true;
+  String? _formatsError;
 
   bool _picking = false;
   bool _uploading = false;
@@ -40,6 +49,28 @@ class _UploadScreenState extends State<UploadScreen> {
   String? _target;
   Map<String, dynamic> _params = {};
   ConvertTask? _created;
+
+  @override
+  void initState() {
+    super.initState();
+    _formatService = widget.formatService ?? FormatCatalogService();
+    _loadFormats();
+  }
+
+  Future<void> _loadFormats() async {
+    setState(() {
+      _formatsLoading = true;
+      _formatsError = null;
+    });
+    try {
+      final catalog = await _formatService.fetch();
+      if (mounted) setState(() => _catalog = catalog);
+    } catch (_) {
+      if (mounted) setState(() => _formatsError = '格式目录加载失败');
+    } finally {
+      if (mounted) setState(() => _formatsLoading = false);
+    }
+  }
 
   Future<void> _pickFile() async {
     await AppPermissions.ensureAndroidPermissions();
@@ -266,12 +297,82 @@ class _UploadScreenState extends State<UploadScreen> {
     return targetFormatsByExt[upload.ext] ?? const [];
   }
 
+  Widget _homeBrand(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 16),
+      child: Column(
+        children: [
+          Icon(Icons.auto_stories, size: 56, color: scheme.primary),
+          const SizedBox(height: 8),
+          Text(
+            '文枢',
+            style: Theme.of(context).textTheme.headlineMedium?.copyWith(
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            '校园课程资源格式适配与转换',
+            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+              color: scheme.onSurfaceVariant,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _formatSection(BuildContext context) {
+    final catalog = _catalog;
+    return SectionCard(
+      title: '支持的格式',
+      actions: [
+        if (catalog != null)
+          Text(
+            '共 ${catalog.total} 种',
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+            ),
+          ),
+      ],
+      child: _formatsLoading
+          ? const Padding(
+              padding: EdgeInsets.symmetric(vertical: 16),
+              child: Center(child: CircularProgressIndicator()),
+            )
+          : _formatsError != null
+          ? Column(
+              children: [
+                Text(
+                  _formatsError!,
+                  style: TextStyle(
+                    color: Theme.of(context).colorScheme.error,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                TextButton.icon(
+                  onPressed: _loadFormats,
+                  icon: const Icon(Icons.refresh),
+                  label: const Text('重试'),
+                ),
+              ],
+            )
+          : FormatGrid(catalog: catalog ?? const FormatCatalog(
+              total: 0,
+              formats: [],
+              grouped: {},
+            )),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final upload = _upload;
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
+        _homeBrand(context),
         SectionCard(
           title: '选择课程资源',
           child: Column(
@@ -445,6 +546,7 @@ class _UploadScreenState extends State<UploadScreen> {
               ],
             ),
           ),
+        _formatSection(context),
       ],
     );
   }
