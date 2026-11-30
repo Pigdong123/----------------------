@@ -1,0 +1,10 @@
+﻿{
+    "ref":  "refs/tags/stage-p0-accepted",
+    "node_id":  "REF_kwDOV4y4rbtyZWZzL3RhZ3Mvc3RhZ2UtcDAtYWNjZXB0ZWQ",
+    "url":  "https://api.github.com/repos/Pigdong123/----------------------/git/refs/tags/stage-p0-accepted",
+    "object":  {
+                   "sha":  "eb053d849f1ebe09cd56413580f6baaf60bdd072",
+                   "type":  "tag",
+                   "url":  "https://api.github.com/repos/Pigdong123/----------------------/git/tags/eb053d849f1ebe09cd56413580f6baaf60bdd072"
+               }
+}
