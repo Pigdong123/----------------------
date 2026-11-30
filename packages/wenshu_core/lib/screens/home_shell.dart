@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../core/layout/home_layout.dart';
+import '../core/platform/app_environment.dart';
 import '../core/state/app_scope.dart';
 import '../core/state/home_controller.dart';
 import '../core/state/home_route.dart';
@@ -113,9 +115,90 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     );
   }
 
+  Widget _envRow(String label, String value) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 3),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(
+            width: 94,
+            child: Text(
+              label,
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ),
+          Expanded(
+            child: SelectableText(
+              value,
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _showEnvironmentInfo() {
+    final size = MediaQuery.sizeOf(context);
+    final env = loadAppEnvironment(width: size.width, height: size.height);
+    final mode = homeLayoutModeForWidth(size.width);
+    showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('环境信息'),
+        content: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 440),
+          child: SingleChildScrollView(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _envRow('浏览器', env.browser),
+                _envRow('引擎', env.engine),
+                _envRow('平台', env.platform),
+                _envRow('Web', env.isWeb ? '是' : '否'),
+                _envRow(
+                  'Web 视口',
+                  '${env.viewportWidth.round()} × ${env.viewportHeight.round()}',
+                ),
+                _envRow(
+                  'Flutter 视口',
+                  '${size.width.round()} × ${size.height.round()}',
+                ),
+                _envRow('像素比', env.devicePixelRatio.toStringAsFixed(2)),
+                _envRow('布局', homeLayoutLabel(mode)),
+                const SizedBox(height: 8),
+                Text(
+                  'User Agent',
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  env.userAgent,
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+              ],
+            ),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('关闭'),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    final wide = MediaQuery.sizeOf(context).width >= 900;
+    final mode = homeLayoutModeForWidth(MediaQuery.sizeOf(context).width);
+    final wide = mode == HomeLayoutMode.rail;
     final body = Column(
       children: [
         LimitsBanner(limits: _limits),
@@ -131,6 +214,11 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
             : null,
         title: Text(_index == 0 ? '$appName · ${_titles[_index]}' : _titles[_index]),
         actions: [
+          IconButton(
+            tooltip: '环境信息',
+            onPressed: _showEnvironmentInfo,
+            icon: const Icon(Icons.info_outline, size: 20),
+          ),
           IconButton(
             tooltip: '通知',
             onPressed: _openNotifications,

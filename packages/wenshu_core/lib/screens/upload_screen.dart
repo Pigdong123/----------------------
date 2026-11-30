@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../core/api/api_exception.dart';
+import '../core/state/app_route_observer.dart';
 import '../core/state/home_controller.dart';
 import '../core/utils/constants.dart';
 import '../core/utils/formatters.dart';
@@ -28,7 +29,7 @@ class UploadScreen extends StatefulWidget {
   State<UploadScreen> createState() => _UploadScreenState();
 }
 
-class _UploadScreenState extends State<UploadScreen> {
+class _UploadScreenState extends State<UploadScreen> with RouteAware {
   final _fileService = FileService();
   final _taskService = TaskService();
   late final FormatCatalogService _formatService;
@@ -38,6 +39,7 @@ class _UploadScreenState extends State<UploadScreen> {
 
   bool _dragActive = false;
   bool _uploadHovered = false;
+  bool _suppressScrollExpand = false;
 
   FormatCatalog? _catalog;
   bool _formatsLoading = true;
@@ -68,15 +70,54 @@ class _UploadScreenState extends State<UploadScreen> {
       onFiles: _onDroppedFiles,
     );
     _scrollController.addListener(_onHomeScroll);
+    HomeController.tabIndex.addListener(_onHomeTabChanged);
     _loadFormats();
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final route = ModalRoute.of(context);
+    if (route is PageRoute) {
+      appRouteObserver.subscribe(this, route);
+    }
+  }
+
+  @override
+  void didPushNext() {
+    _collapseFormats();
+  }
+
+  @override
+  void didPopNext() {
+    _collapseFormats();
+  }
+
+  @override
   void dispose() {
+    appRouteObserver.unsubscribe(this);
+    HomeController.tabIndex.removeListener(_onHomeTabChanged);
     _webDrop.dispose();
     _scrollController.removeListener(_onHomeScroll);
     _scrollController.dispose();
     super.dispose();
+  }
+
+  void _onHomeTabChanged() {
+    _collapseFormats();
+  }
+
+  void _collapseFormats() {
+    _suppressScrollExpand = true;
+    if (_formatsExpanded) {
+      setState(() => _formatsExpanded = false);
+    }
+    if (_scrollController.hasClients) {
+      _scrollController.jumpTo(0);
+    }
+    Future<void>.microtask(() {
+      _suppressScrollExpand = false;
+    });
   }
 
   void _onDragActive(bool active) {
@@ -110,7 +151,11 @@ class _UploadScreenState extends State<UploadScreen> {
   }
 
   void _onHomeScroll() {
-    if (_formatsExpanded || !_scrollController.hasClients) return;
+    if (_suppressScrollExpand ||
+        _formatsExpanded ||
+        !_scrollController.hasClients) {
+      return;
+    }
     if (_scrollController.offset > 24) {
       setState(() => _formatsExpanded = true);
     }
@@ -481,6 +526,35 @@ class _UploadScreenState extends State<UploadScreen> {
     );
   }
 
+  Widget _formatDisclosure(BuildContext context) {
+    return AnimatedSize(
+      duration: const Duration(milliseconds: 320),
+      curve: Curves.easeOutCubic,
+      alignment: Alignment.topCenter,
+      child: AnimatedSwitcher(
+        duration: const Duration(milliseconds: 220),
+        switchInCurve: Curves.easeOut,
+        switchOutCurve: Curves.easeIn,
+        layoutBuilder: (currentChild, previousChildren) => Stack(
+          alignment: Alignment.topCenter,
+          children: [
+            ...previousChildren,
+            ?currentChild,
+          ],
+        ),
+        child: _formatsExpanded
+            ? KeyedSubtree(
+                key: const ValueKey('formats-expanded'),
+                child: _formatSection(context),
+              )
+            : KeyedSubtree(
+                key: const ValueKey('formats-collapsed'),
+                child: _formatHint(context),
+              ),
+      ),
+    );
+  }
+
   Widget _uploadArea(BuildContext context, UploadResponse? upload) {
     final scheme = Theme.of(context).colorScheme;
     final highlighted = _dragActive || _uploadHovered;
@@ -734,10 +808,7 @@ class _UploadScreenState extends State<UploadScreen> {
                     ],
                   ),
                 ),
-              if (!_formatsExpanded)
-                _formatHint(context)
-              else
-                KeyedSubtree(key: _formatKey, child: _formatSection(context)),
+              KeyedSubtree(key: _formatKey, child: _formatDisclosure(context)),
             ],
           ),
         ),

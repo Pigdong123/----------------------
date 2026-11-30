@@ -1,6 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'package:wenshu_core/core/state/app_route_observer.dart';
+import 'package:wenshu_core/core/state/home_controller.dart';
 import 'package:wenshu_core/models/models.dart';
 import 'package:wenshu_core/screens/upload_screen.dart';
 import 'package:wenshu_core/services/format_catalog_service.dart';
@@ -47,6 +49,10 @@ class _FakeFormatService extends FormatCatalogService {
 }
 
 void main() {
+  setUp(() {
+    HomeController.tabIndex.value = 0;
+  });
+
   testWidgets('home starts collapsed and expands formats from the hint', (
     tester,
   ) async {
@@ -68,6 +74,11 @@ void main() {
     expect(find.text('PNG → WEBP'), findsNothing);
 
     await tester.tap(find.text('查看支持的格式'));
+    await tester.pump();
+    expect(find.byType(AnimatedSize), findsOneWidget);
+    expect(find.byType(AnimatedSwitcher), findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 120));
+    expect(find.text('支持的格式'), findsOneWidget);
     await tester.pumpAndSettle();
 
     expect(find.text('支持的格式'), findsOneWidget);
@@ -100,6 +111,87 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('支持的格式'), findsOneWidget);
     expect(find.text('PNG → WEBP'), findsOneWidget);
+  });
+
+  testWidgets('leaving home collapses and return stays collapsed until scroll', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: UploadScreen(formatService: _FakeFormatService()),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('查看支持的格式'));
+    await tester.pumpAndSettle();
+    expect(find.text('PNG → WEBP'), findsOneWidget);
+
+    HomeController.tabIndex.value = 1;
+    await tester.pumpAndSettle();
+    expect(find.text('支持的格式'), findsNothing);
+    expect(find.text('查看支持的格式'), findsOneWidget);
+
+    HomeController.tabIndex.value = 0;
+    await tester.pumpAndSettle();
+    expect(find.text('支持的格式'), findsNothing);
+
+    await tester.drag(find.byType(ListView), const Offset(0, -320));
+    await tester.pumpAndSettle();
+    expect(find.text('支持的格式'), findsOneWidget);
+    expect(find.text('PNG → WEBP'), findsOneWidget);
+  });
+
+  testWidgets('returning from a pushed page collapses formats until scroll', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        navigatorObservers: [appRouteObserver],
+        home: Builder(
+          builder: (context) => Scaffold(
+            body: Column(
+              children: [
+                TextButton(
+                  onPressed: () {
+                    Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => Scaffold(
+                          appBar: AppBar(),
+                          body: const Center(child: Text('pushed-page')),
+                        ),
+                      ),
+                    );
+                  },
+                  child: const Text('push-page'),
+                ),
+                Expanded(
+                  child: UploadScreen(formatService: _FakeFormatService()),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('查看支持的格式'));
+    await tester.pumpAndSettle();
+    expect(find.text('PNG → WEBP'), findsOneWidget);
+
+    await tester.tap(find.text('push-page'));
+    await tester.pumpAndSettle();
+    expect(find.text('pushed-page'), findsOneWidget);
+
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(find.text('支持的格式'), findsNothing);
+    expect(find.text('查看支持的格式'), findsOneWidget);
+
+    await tester.drag(find.byType(ListView), const Offset(0, -320));
+    await tester.pumpAndSettle();
+    expect(find.text('支持的格式'), findsOneWidget);
   });
 
   testWidgets('format failure is hidden until expand and retry recovers', (
