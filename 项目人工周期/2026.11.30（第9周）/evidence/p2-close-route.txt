@@ -1,0 +1,6 @@
+P2 深链接实测（Chrome headless 1440x900，2026-12-01）
+输入：http://localhost:5173/?probe=1#/tasks
+首次加载后：HREF http://localhost:5173/?tab=tasks；HASH ''
+Page.reload 后：HREF http://localhost:5173/?tab=tasks；HASH ''
+截图：p2-close-deeplink-tasks.png（首次）、p2-close-deeplink-tasks-refresh.png（刷新）
+结论：/#/tasks 首次进入“转换任务”，地址规范化为 ?tab=tasks；刷新仍在“转换任务”，未 404。
