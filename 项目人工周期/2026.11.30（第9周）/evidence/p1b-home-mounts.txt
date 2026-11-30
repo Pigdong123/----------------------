@@ -1,0 +1,34 @@
+﻿# P1-B 页面挂载结构快照
+
+生成时间：2026-11-30
+
+以下为 HomeAppBar / HomeEntryButton 在共享 core 页面中的挂载点：
+
+## admin_screen.dart
+- L20: appBar: HomeAppBar(
+
+## ai_screen.dart
+- L94: appBar: const HomeAppBar(title: 'AI 助手'),
+- L120: appBar: const HomeAppBar(title: 'AI 助手'),
+
+## downloads_screen.dart
+- L38: appBar: const HomeAppBar(title: '下载离线端'),
+
+## home_shell.dart
+- L145: leading: const HomeEntryButton(compact: true),
+
+## login_screen.dart
+- L286: child: HomeEntryButton(onTap: _goHome),
+
+## notifications_screen.dart
+- L62: appBar: HomeAppBar(
+
+## offline_screen.dart
+- L217: appBar: const HomeAppBar(title: '离线转换'),
+
+## ops_screen.dart
+- L82: appBar: const HomeAppBar(title: '运维端'),
+
+## task_detail_screen.dart
+- L140: appBar: const HomeAppBar(title: '任务详情'),
+
