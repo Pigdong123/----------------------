@@ -77,9 +77,14 @@ class FormatGrid extends StatelessWidget {
                   for (var i = 0; i < options.length; i++)
                     SizedBox(
                       width: itemWidth,
-                      child: FormatFadeIn(
-                        delayMs: i * 35,
-                        child: _FormatCard(option: options[i]),
+                      child: Padding(
+                        padding: EdgeInsets.only(
+                          top: (i % columns) * 6.0,
+                        ),
+                        child: FormatFadeIn(
+                          delayMs: i * 35,
+                          child: _FormatCard(option: options[i]),
+                        ),
                       ),
                     ),
                 ],

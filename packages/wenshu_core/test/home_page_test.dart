@@ -47,7 +47,7 @@ class _FakeFormatService extends FormatCatalogService {
 }
 
 void main() {
-  testWidgets('home renders brand, upload and format grid from fake service', (
+  testWidgets('home starts collapsed and expands formats from the hint', (
     tester,
   ) async {
     await tester.pumpWidget(
@@ -61,6 +61,14 @@ void main() {
 
     expect(find.text('文枢'), findsOneWidget);
     expect(find.text('选择课程资源'), findsOneWidget);
+    expect(find.text('向下滚动查看支持的格式'), findsOneWidget);
+    expect(find.text('查看支持的格式'), findsOneWidget);
+    expect(find.text('支持的格式'), findsNothing);
+    expect(find.text('PNG → WEBP'), findsNothing);
+
+    await tester.tap(find.text('查看支持的格式'));
+    await tester.pumpAndSettle();
+
     expect(find.text('支持的格式'), findsOneWidget);
     expect(find.text('文档'), findsOneWidget);
     expect(find.text('图片'), findsOneWidget);
@@ -69,7 +77,31 @@ void main() {
     expect(find.text('共 2 种'), findsOneWidget);
   });
 
-  testWidgets('format failure does not block upload and retry recovers', (
+  testWidgets('first scroll expands formats and back-scroll keeps them open', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: UploadScreen(formatService: _FakeFormatService()),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('PNG → WEBP'), findsNothing);
+
+    await tester.drag(find.byType(ListView), const Offset(0, -320));
+    await tester.pumpAndSettle();
+    expect(find.text('支持的格式'), findsOneWidget);
+    expect(find.text('PNG → WEBP'), findsOneWidget);
+
+    await tester.drag(find.byType(ListView), const Offset(0, 320));
+    await tester.pumpAndSettle();
+    expect(find.text('支持的格式'), findsOneWidget);
+    expect(find.text('PNG → WEBP'), findsOneWidget);
+  });
+
+  testWidgets('format failure is hidden until expand and retry recovers', (
     tester,
   ) async {
     final fake = _FakeFormatService(failFirst: true);
@@ -81,6 +113,10 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('选择课程资源'), findsOneWidget);
+    expect(find.text('格式目录加载失败'), findsNothing);
+
+    await tester.tap(find.text('查看支持的格式'));
+    await tester.pumpAndSettle();
     expect(find.text('格式目录加载失败'), findsOneWidget);
     expect(find.text('重试'), findsOneWidget);
 

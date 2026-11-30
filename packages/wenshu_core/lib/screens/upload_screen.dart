@@ -30,9 +30,12 @@ class _UploadScreenState extends State<UploadScreen> {
   final _fileService = FileService();
   final _taskService = TaskService();
   late final FormatCatalogService _formatService;
+  final _scrollController = ScrollController();
+  final _formatKey = GlobalKey();
 
   FormatCatalog? _catalog;
   bool _formatsLoading = true;
+  bool _formatsExpanded = false;
   String? _formatsError;
 
   bool _picking = false;
@@ -54,7 +57,40 @@ class _UploadScreenState extends State<UploadScreen> {
   void initState() {
     super.initState();
     _formatService = widget.formatService ?? FormatCatalogService();
+    _scrollController.addListener(_onHomeScroll);
     _loadFormats();
+  }
+
+  @override
+  void dispose() {
+    _scrollController.removeListener(_onHomeScroll);
+    _scrollController.dispose();
+    super.dispose();
+  }
+
+  void _onHomeScroll() {
+    if (_formatsExpanded || !_scrollController.hasClients) return;
+    if (_scrollController.offset > 24) {
+      setState(() => _formatsExpanded = true);
+    }
+  }
+
+  void _expandFormats({bool scrollTo = false}) {
+    if (!_formatsExpanded) {
+      setState(() => _formatsExpanded = true);
+    }
+    if (scrollTo) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        final target = _formatKey.currentContext;
+        if (target != null) {
+          Scrollable.ensureVisible(
+            target,
+            duration: const Duration(milliseconds: 260),
+            curve: Curves.easeOutCubic,
+          );
+        }
+      });
+    }
   }
 
   Future<void> _loadFormats() async {
@@ -366,187 +402,238 @@ class _UploadScreenState extends State<UploadScreen> {
     );
   }
 
+  Widget _formatHint(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 12),
+      child: Column(
+        children: [
+          Text(
+            '向下滚动查看支持的格式',
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+            ),
+          ),
+          const SizedBox(height: 4),
+          TextButton.icon(
+            onPressed: () => _expandFormats(scrollTo: true),
+            icon: const Icon(Icons.keyboard_arrow_down, size: 18),
+            label: const Text('查看支持的格式'),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final upload = _upload;
+    final minHeight = MediaQuery.sizeOf(context).height + 96;
     return ListView(
+      controller: _scrollController,
+      physics: const AlwaysScrollableScrollPhysics(),
       padding: const EdgeInsets.all(16),
       children: [
-        _homeBrand(context),
-        SectionCard(
-          title: '选择课程资源',
+        ConstrainedBox(
+          constraints: BoxConstraints(minHeight: minHeight),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text(
-                '支持课件、听力与图片：doc/docx/ppt/pptx、flac/wav/m4a、png/jpg/jpeg。',
-                style: Theme.of(context).textTheme.bodySmall,
-              ),
-              const SizedBox(height: 12),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  OutlinedButton.icon(
-                    onPressed: _picking || _uploading ? null : _pickFile,
-                    icon: const Icon(Icons.attach_file),
-                    label: Text(_picking ? '正在打开文件选择器…' : '选择文件'),
-                  ),
-                  TextButton.icon(
-                    onPressed: _picking || _uploading || _batchBusy
-                        ? null
-                        : _pickBatch,
-                    icon: _batchBusy
-                        ? const SizedBox(
-                            width: 16,
-                            height: 16,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          )
-                        : const Icon(Icons.library_add_outlined),
-                    label: Text(_batchBusy ? '批量提交中…' : '批量提交（顺序）'),
-                  ),
-                ],
-              ),
-              if (_fileName != null) ...[
-                const SizedBox(height: 12),
-                ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  leading: const Icon(Icons.insert_drive_file_outlined),
-                  title: Text(_fileName!),
-                  subtitle: Text(formatBytes(_fileSize)),
-                  trailing: _uploading
-                      ? const SizedBox(
-                          width: 20,
-                          height: 20,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        )
-                      : (upload == null
-                            ? TextButton(
-                                onPressed: _pickFile,
-                                child: const Text('重新上传'),
+              _homeBrand(context),
+              SectionCard(
+                title: '选择课程资源',
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(
+                      '支持课件、听力与图片：doc/docx/ppt/pptx、flac/wav/m4a、png/jpg/jpeg。',
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                    const SizedBox(height: 12),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        OutlinedButton.icon(
+                          onPressed: _picking || _uploading ? null : _pickFile,
+                          icon: const Icon(Icons.attach_file),
+                          label: Text(_picking ? '正在打开文件选择器…' : '选择文件'),
+                        ),
+                        TextButton.icon(
+                          onPressed: _picking || _uploading || _batchBusy
+                              ? null
+                              : _pickBatch,
+                          icon: _batchBusy
+                              ? const SizedBox(
+                                  width: 16,
+                                  height: 16,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                  ),
+                                )
+                              : const Icon(Icons.library_add_outlined),
+                          label: Text(
+                            _batchBusy ? '批量提交中…' : '批量提交（顺序）',
+                          ),
+                        ),
+                      ],
+                    ),
+                    if (_fileName != null) ...[
+                      const SizedBox(height: 12),
+                      ListTile(
+                        contentPadding: EdgeInsets.zero,
+                        leading: const Icon(Icons.insert_drive_file_outlined),
+                        title: Text(_fileName!),
+                        subtitle: Text(formatBytes(_fileSize)),
+                        trailing: _uploading
+                            ? const SizedBox(
+                                width: 20,
+                                height: 20,
+                                child: CircularProgressIndicator(strokeWidth: 2),
                               )
-                            : const Icon(Icons.check_circle, color: Color(0xFF43A047))),
+                            : (upload == null
+                                  ? TextButton(
+                                      onPressed: _pickFile,
+                                      child: const Text('重新上传'),
+                                    )
+                                  : const Icon(
+                                      Icons.check_circle,
+                                      color: Color(0xFF43A047),
+                                    )),
+                      ),
+                      if (_uploading) ...[
+                        const SizedBox(height: 8),
+                        LinearProgressIndicator(value: _progress),
+                        const SizedBox(height: 4),
+                        Text(
+                          _progress == null
+                              ? '上传中…'
+                              : '上传 ${formatPercent(_progress)}',
+                          style: Theme.of(context).textTheme.bodySmall,
+                        ),
+                      ],
+                    ],
+                  ],
                 ),
-                if (_uploading) ...[
-                  const SizedBox(height: 8),
-                  LinearProgressIndicator(value: _progress),
-                  const SizedBox(height: 4),
-                  Text(
-                    _progress == null ? '上传中…' : '上传 ${formatPercent(_progress)}',
-                    style: Theme.of(context).textTheme.bodySmall,
+              ),
+              if (upload != null)
+                SectionCard(
+                  title: '转换设置',
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              'AI 推荐：${upload.recommendedFormats.join('、')}',
+                              style: Theme.of(context).textTheme.bodySmall,
+                            ),
+                          ),
+                          Text(
+                            upload.remainingQuota < 0
+                                ? '剩余配额 不限'
+                                : '剩余配额 ${upload.remainingQuota}',
+                            style: Theme.of(context).textTheme.bodySmall,
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 12),
+                      DropdownButtonFormField<String>(
+                        key: ValueKey('target-${_upload?.fileId}-$_target'),
+                        initialValue: _targets.contains(_target)
+                            ? _target
+                            : null,
+                        decoration: const InputDecoration(
+                          labelText: '目标格式',
+                          prefixIcon: Icon(Icons.swap_horiz),
+                        ),
+                        items: _targets
+                            .map(
+                              (format) => DropdownMenuItem(
+                                value: format,
+                                child: Text(format.toUpperCase()),
+                              ),
+                            )
+                            .toList(),
+                        onChanged: (value) {
+                          if (value == null) return;
+                          setState(() {
+                            _target = value;
+                            _params = defaultParamsFor(value);
+                          });
+                        },
+                      ),
+                      const SizedBox(height: 8),
+                      ..._buildParamFields(),
+                      const SizedBox(height: 8),
+                      FilledButton.icon(
+                        onPressed: _creating || _target == null
+                            ? null
+                            : _createTask,
+                        icon: _creating
+                            ? const SizedBox(
+                                width: 16,
+                                height: 16,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                ),
+                              )
+                            : const Icon(Icons.play_arrow),
+                        label: Text(_creating ? '创建中…' : '创建转换任务'),
+                      ),
+                    ],
                   ),
-                ],
-              ],
+                ),
+              if (_error != null)
+                Card(
+                  elevation: 0,
+                  color: Theme.of(context).colorScheme.errorContainer,
+                  child: Padding(
+                    padding: const EdgeInsets.all(12),
+                    child: Text(
+                      _error!,
+                      style: TextStyle(
+                        color: Theme.of(context).colorScheme.onErrorContainer,
+                      ),
+                    ),
+                  ),
+                ),
+              if (_created != null)
+                SectionCard(
+                  title: '任务已创建',
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      ListTile(
+                        contentPadding: EdgeInsets.zero,
+                        title: Text('任务 #${_created!.id}'),
+                        subtitle: Text(
+                          '${_created!.sourceFileName} → ${_created!.targetFormat.toUpperCase()}',
+                        ),
+                        trailing: StatusBadge(status: _created!.status),
+                      ),
+                      const SizedBox(height: 8),
+                      FilledButton.tonal(
+                        onPressed: () {
+                          Navigator.of(context).push(
+                            MaterialPageRoute(
+                              builder: (_) =>
+                                  TaskDetailScreen(taskId: _created!.id),
+                            ),
+                          );
+                        },
+                        child: const Text('查看任务详情'),
+                      ),
+                    ],
+                  ),
+                ),
+              if (!_formatsExpanded)
+                _formatHint(context)
+              else
+                KeyedSubtree(key: _formatKey, child: _formatSection(context)),
             ],
           ),
         ),
-        if (upload != null)
-          SectionCard(
-            title: '转换设置',
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        'AI 推荐：${upload.recommendedFormats.join('、')}',
-                        style: Theme.of(context).textTheme.bodySmall,
-                      ),
-                    ),
-                    Text(
-                      upload.remainingQuota < 0
-                          ? '剩余配额 不限'
-                          : '剩余配额 ${upload.remainingQuota}',
-                      style: Theme.of(context).textTheme.bodySmall,
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 12),
-                DropdownButtonFormField<String>(
-                  key: ValueKey('target-${_upload?.fileId}-$_target'),
-                  initialValue: _targets.contains(_target) ? _target : null,
-                  decoration: const InputDecoration(
-                    labelText: '目标格式',
-                    prefixIcon: Icon(Icons.swap_horiz),
-                  ),
-                  items: _targets
-                      .map(
-                        (format) => DropdownMenuItem(
-                          value: format,
-                          child: Text(format.toUpperCase()),
-                        ),
-                      )
-                      .toList(),
-                  onChanged: (value) {
-                    if (value == null) return;
-                    setState(() {
-                      _target = value;
-                      _params = defaultParamsFor(value);
-                    });
-                  },
-                ),
-                const SizedBox(height: 8),
-                ..._buildParamFields(),
-                const SizedBox(height: 8),
-                FilledButton.icon(
-                  onPressed: _creating || _target == null ? null : _createTask,
-                  icon: _creating
-                      ? const SizedBox(
-                          width: 16,
-                          height: 16,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        )
-                      : const Icon(Icons.play_arrow),
-                  label: Text(_creating ? '创建中…' : '创建转换任务'),
-                ),
-              ],
-            ),
-          ),
-        if (_error != null)
-          Card(
-            elevation: 0,
-            color: Theme.of(context).colorScheme.errorContainer,
-            child: Padding(
-              padding: const EdgeInsets.all(12),
-              child: Text(
-                _error!,
-                style: TextStyle(
-                  color: Theme.of(context).colorScheme.onErrorContainer,
-                ),
-              ),
-            ),
-          ),
-        if (_created != null)
-          SectionCard(
-            title: '任务已创建',
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: Text('任务 #${_created!.id}'),
-                  subtitle: Text(
-                    '${_created!.sourceFileName} → ${_created!.targetFormat.toUpperCase()}',
-                  ),
-                  trailing: StatusBadge(status: _created!.status),
-                ),
-                const SizedBox(height: 8),
-                FilledButton.tonal(
-                  onPressed: () {
-                    Navigator.of(context).push(
-                      MaterialPageRoute(
-                        builder: (_) =>
-                            TaskDetailScreen(taskId: _created!.id),
-                      ),
-                    );
-                  },
-                  child: const Text('查看任务详情'),
-                ),
-              ],
-            ),
-          ),
-        _formatSection(context),
       ],
     );
   }
