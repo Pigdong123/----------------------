@@ -1,5 +1,7 @@
-import 'package:flutter_localizations/flutter_localizations.dart';
-import 'package:material_ui/material_ui.dart' hide GlobalMaterialLocalizations;
+import 'package:cupertino_ui/cupertino_ui.dart' show GlobalCupertinoLocalizations;
+import 'package:flutter_localizations/flutter_localizations.dart'
+    show GlobalWidgetsLocalizations;
+import 'package:material_ui/material_ui.dart';
 
 import 'core/auth/session.dart';
 import 'core/state/app_scope.dart';
@@ -27,12 +29,10 @@ class WenshuApp extends StatelessWidget {
             locale: const Locale('zh', 'CN'),
             supportedLocales: const [Locale('zh', 'CN'), Locale('en', 'US')],
             localizationsDelegates: const [
-              // Flutter 3.50 起 Material/Cupertino 本地化委托迁移到 material_ui / cupertino_ui，
-              // 这里暂时保留 flutter_localizations 的实现，行为不变，仅屏蔽弃用提示
-              // ignore: deprecated_member_use
+              // Material/Cupertino 委托必须来自与 widget 相同的包（material_ui / cupertino_ui），
+              // 否则 material_ui 的 TextField 找不到自己类型的 MaterialLocalizations
               GlobalMaterialLocalizations.delegate,
               GlobalWidgetsLocalizations.delegate,
-              // ignore: deprecated_member_use
               GlobalCupertinoLocalizations.delegate,
             ],
             home: session.isLoggedIn ? const HomeShell() : const LoginScreen(),
