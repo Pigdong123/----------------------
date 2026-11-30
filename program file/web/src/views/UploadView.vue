@@ -1,11 +1,14 @@
 <script setup>
 import { computed, reactive, ref } from 'vue'
 import { ElMessage } from 'element-plus'
+import { useRouter } from 'vue-router'
 import FileUploader from '../components/FileUploader.vue'
 import FormatSelector from '../components/FormatSelector.vue'
 import ParamForm from '../components/ParamForm.vue'
 import { createTask } from '../api/task'
 import { aiParams } from '../api/ai'
+
+const router = useRouter()
 
 const uploaded = ref(null)
 const targetFormat = ref('')
@@ -100,6 +103,12 @@ async function submit() {
       :closable="false"
       :title="`任务 #${created.id} 已创建，当前状态：${created.statusDesc}`"
     />
+    <div v-if="created" class="section">
+      <el-button type="primary" plain @click="router.push(`/tasks/${created.id}`)">
+        查看任务详情
+      </el-button>
+      <el-button link type="primary" @click="created = null">继续上传</el-button>
+    </div>
   </el-card>
 </template>
 

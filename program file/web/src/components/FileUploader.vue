@@ -29,11 +29,13 @@ async function handleChange(option) {
     :show-file-list="false"
     :auto-upload="true"
     :http-request="handleChange"
-    accept=".doc,.docx,.ppt,.pptx,.flac,.wav,.m4a,.png,.jpg,.jpeg"
+    accept=".doc,.docx,.ppt,.pptx,.pdf,.pages,.caj,.djvu,.djv,.flac,.wav,.m4a,.mp3,.ogg,.ncm,.png,.jpg,.jpeg,.heic,.heif,.webp,.bmp,.tiff,.m4s,.mov,.hevc,.mkv,.avi,.mp4,.srt,.vtt,.ass,.ssa"
   >
     <div class="upload-area">拖拽文件到此处，或 <em>点击上传</em></div>
     <template #tip>
-      <div class="el-upload__tip">支持 doc/docx/ppt/pptx、flac/wav/m4a、png/jpg/jpeg</div>
+      <div class="el-upload__tip">
+        支持文档 / 音频 / 图片 / 视频 / 字幕 / NCM 等 30+ 源格式，单文件不超过 200 MB
+      </div>
     </template>
   </el-upload>
   <el-progress v-if="uploading" :percentage="progress" />

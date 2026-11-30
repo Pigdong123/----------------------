@@ -1,26 +1,54 @@
 <script setup>
-import { onMounted, reactive, ref } from 'vue'
+import { onMounted, onUnmounted, reactive, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import { useRouter } from 'vue-router'
 import StatusBadge from '../components/StatusBadge.vue'
 import { cancelTask, downloadTask, listTasks, retryTask } from '../api/task'
 import { formatTime } from '../utils/format'
 
+// 列表里有进行中的任务时自动刷新（静默，不显示 loading，避免闪烁）
+const ACTIVE_STATUS = ['PENDING_VALIDATE', 'QUEUED', 'CONVERTING', 'QC', 'RETRYABLE']
+const POLL_INTERVAL = 3000
+
 const router = useRouter()
 const loading = ref(false)
 const rows = ref([])
 const total = ref(0)
 const query = reactive({ pageNum: 1, pageSize: 10, status: '' })
+const autoRefreshing = ref(false)
+let timer = null
 
-async function load() {
-  loading.value = true
+async function fetchTasks(silent = false) {
+  if (!silent) loading.value = true
   try {
     const data = await listTasks({ ...query, status: query.status || undefined })
     rows.value = data.records
     total.value = data.total
+  } catch (e) {
+    // 轮询期间的临时错误不打断页面，下一轮继续
   } finally {
-    loading.value = false
+    if (!silent) loading.value = false
   }
+  syncPolling()
+}
+
+function load() {
+  return fetchTasks(false)
+}
+
+function refreshSilently() {
+  return fetchTasks(true)
+}
+
+function syncPolling() {
+  const hasActive = rows.value.some((row) => ACTIVE_STATUS.includes(row.status))
+  if (hasActive && !timer) {
+    timer = setInterval(refreshSilently, POLL_INTERVAL)
+  } else if (!hasActive && timer) {
+    clearInterval(timer)
+    timer = null
+  }
+  autoRefreshing.value = !!timer
 }
 
 async function onCancel(id) {
@@ -47,6 +75,13 @@ async function onDownload(row) {
 }
 
 onMounted(load)
+
+onUnmounted(() => {
+  if (timer) {
+    clearInterval(timer)
+    timer = null
+  }
+})
 </script>
 
 <template>
@@ -61,6 +96,7 @@ onMounted(load)
         <el-option label="已取消" value="CANCELLED" />
       </el-select>
       <el-button @click="load">刷新</el-button>
+      <el-tag v-if="autoRefreshing" size="small" type="info">自动刷新中</el-tag>
     </div>
 
     <el-table v-loading="loading" :data="rows" border>
