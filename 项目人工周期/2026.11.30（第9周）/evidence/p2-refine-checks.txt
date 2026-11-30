@@ -1,0 +1,17 @@
+P2 首页精修质量门（2026-12-01，代码 head 96ae65f）
+- packages/wenshu_core flutter analyze：0 issues
+- packages/wenshu_core flutter test：24/24 All tests passed
+- web flutter analyze：0 issues
+- web flutter build web --release：成功（build/web）
+- android flutter analyze：0 issues
+- windows flutter analyze：0 issues
+- CI run 46528167209：8/8 success，head 96ae65f（flutter test、web/core/windows/android analyze、APK/web/Windows build）
+- 5173 preview：HTTP 200（evidence/p2-refine-preview-5173.txt）
+- 控制台：raw_events=2，error_or_warning=0（evidence/p2-refine-console-raw.txt、p2-refine-console-summary.txt）
+- 深链接：直接打开 http://localhost:5173/#/tasks（无 probe），首次加载后 URL 规范化为 http://localhost:5173/?tab=tasks；刷新仍为任务页（evidence/p2-refine-deeplink-clean.txt）
+- 响应式：1400/900/600/400 展开格式区分别为 4/3/2/1 列（p2-refine-formats-expanded-1440.png、p2-refine-formats-900-expanded.png、p2-refine-formats-600-expanded.png、p2-refine-formats-400-expanded.png）
+- 真实拖放：Chrome 合成 DataTransfer File（68B PNG）drop 后显示 p2-drop.png、上传成功与转换设置（p2-refine-drop-uploaded-1440.png；拖拽高亮 p2-refine-upload-dragactive-1440.png）
+- 状态条：idle 无状态条；active 显示“排队 10”细进度线且无 200 分母（p2-refine-status-idle-1440.png、p2-refine-status-active-1440.png；limits_banner_test.dart）
+- 首页入口：首页 AppBar 无“文枢”入口，仅正文品牌；任务页入口悬停/一次点击回首页（p2-refine-entry-hover-1440.png、p2-refine-entry-return-home-1440.png）
+- 动画：首屏折叠；首次滚动/按钮展开后保持；帧序列 p2-refine-animation-frame-1.png、p2-refine-animation-frame-2.png；format_animation_test.dart 首帧<1、结束=1
+- 未验证：非法后缀/超 200MB 的浏览器拖放拒绝（代码复用 allowedExtensions/maxUploadBytes，未构造浏览器样本）；满队列弹窗与 DownloadsScreen 隐藏外链的浏览器级验证；P1-A 10 分钟端到端未重跑；docs-only 提交不触发 Flutter CI，最终 docs head 另记。
