@@ -1,9 +1,9 @@
-// ignore_for_file: avoid_web_libraries_in_flutter, deprecated_member_use
+﻿// ignore_for_file: avoid_web_libraries_in_flutter, deprecated_member_use
 import 'dart:html' as html;
-import 'dart:typed_data';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:file_picker_web/file_picker_web.dart';
+import 'package:flutter/foundation.dart';
 
 import 'download_result.dart';
 
@@ -28,14 +28,14 @@ Future<DownloadResult> saveDownload(
     );
     if (uri == null) {
       // 用户点了取消
-      print('[download] dialog cancelled by user');
+      debugPrint('[download] dialog cancelled by user');
       return const DownloadResult.cancelled();
     }
-    print('[download] dialog saved as ${uri.path}');
+    debugPrint('[download] dialog saved as ${uri.path}');
     return DownloadResult.saved(uri.path.isEmpty ? filename : uri.path);
   } catch (e) {
     // 浏览器不支持 save picker，或调用未带用户手势：退化为普通下载
-    print('[download] dialog unavailable, fallback to anchor: $e');
+    debugPrint('[download] dialog unavailable, fallback to anchor: $e');
     _downloadWithAnchor(bytes, filename, mimeType);
     return const DownloadResult.handedToBrowser();
   }
