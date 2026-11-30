@@ -1,4 +1,4 @@
-﻿package com.campus.convert.config;
+package com.campus.convert.config;
 
 import com.campus.convert.security.JwtAuthenticationFilter;
 import com.campus.convert.security.RateLimitFilter;
