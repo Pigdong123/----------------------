@@ -2,6 +2,13 @@ import 'package:material_ui/material_ui.dart';
 
 const String appName = '文枢';
 const String appVersion = '1.0.0';
+
+/// P1-B 下载入口：为空时 DownloadsScreen 隐藏外链，只显示“安装包尚未发布”。
+/// 构建配置：--dart-define=DOWNLOADS_RELEASES_URL=https://github.com/.../releases
+const String downloadsReleasesUrl = String.fromEnvironment(
+  'DOWNLOADS_RELEASES_URL',
+  defaultValue: '',
+);
 const int maxUploadBytes = 200 * 1024 * 1024;
 
 // 与后端 campus.file.allowed-extensions 保持一致；目标格式仍由上传后 /formats 推荐动态决定

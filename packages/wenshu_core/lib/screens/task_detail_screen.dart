@@ -6,6 +6,7 @@ import '../core/api/api_exception.dart';
 import '../core/utils/download_helper.dart';
 import '../core/utils/formatters.dart';
 import '../core/widgets/common_widgets.dart';
+import '../core/widgets/home_app_bar.dart';
 import '../models/models.dart';
 import '../services/feedback_service.dart';
 import '../services/task_service.dart';
@@ -136,7 +137,7 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('任务详情')),
+      appBar: const HomeAppBar(title: '任务详情'),
       body: _loading
           ? const LoadingView()
           : _error != null

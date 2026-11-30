@@ -11,6 +11,7 @@ import '../core/widgets/common_widgets.dart';
 import '../models/models.dart';
 import '../services/file_service.dart';
 import '../services/task_service.dart';
+import 'downloads_screen.dart';
 import 'offline_screen.dart';
 import 'task_detail_screen.dart';
 
@@ -144,26 +145,54 @@ class _UploadScreenState extends State<UploadScreen> {
 
   Future<void> _showQueueFull(String message) async {
     if (!mounted) return;
-    final go = await showDialog<bool>(
+    final choice = await showDialog<String>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
+      builder: (dialogContext) => SimpleDialog(
         title: const Text('队列繁忙'),
-        content: Text(message),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('知道了'),
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(24, 0, 24, 12),
+            child: Text(message),
           ),
-          FilledButton(
-            onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('去离线页'),
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(dialogContext, 'windows'),
+            child: const ListTile(
+              leading: Icon(Icons.desktop_windows_outlined),
+              title: Text('Windows 下载'),
+            ),
+          ),
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(dialogContext, 'android'),
+            child: const ListTile(
+              leading: Icon(Icons.android_outlined),
+              title: Text('Android 下载'),
+            ),
+          ),
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(dialogContext, 'offline'),
+            child: const ListTile(
+              leading: Icon(Icons.offline_bolt_outlined),
+              title: Text('去离线页'),
+            ),
+          ),
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(dialogContext, 'close'),
+            child: const Padding(
+              padding: EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+              child: Text('知道了'),
+            ),
           ),
         ],
       ),
     );
-    if (go == true && mounted) {
+    if (!mounted || choice == null || choice == 'close') return;
+    if (choice == 'offline') {
       Navigator.of(context).push(
-        MaterialPageRoute(builder: (_) => const OfflineScreen()),
+        MaterialPageRoute(builder: (_) => const OfflineScreen(pushed: true)),
+      );
+    } else {
+      Navigator.of(context).push(
+        MaterialPageRoute(builder: (_) => DownloadsScreen(platform: choice)),
       );
     }
   }

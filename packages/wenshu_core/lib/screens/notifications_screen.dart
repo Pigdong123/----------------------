@@ -4,6 +4,7 @@ import '../core/api/api_exception.dart';
 import '../core/utils/constants.dart';
 import '../core/utils/formatters.dart';
 import '../core/widgets/common_widgets.dart';
+import '../core/widgets/home_app_bar.dart';
 import '../models/models.dart';
 import '../services/notification_service.dart';
 
@@ -58,8 +59,8 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('通知'),
+      appBar: HomeAppBar(
+        title: '通知',
         actions: [
           TextButton(onPressed: _markAllRead, child: const Text('全部已读')),
         ],

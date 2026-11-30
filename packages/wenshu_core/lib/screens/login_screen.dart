@@ -2,8 +2,10 @@ import 'package:material_ui/material_ui.dart';
 
 import '../core/api/api_exception.dart';
 import '../core/state/app_scope.dart';
+import '../core/state/home_controller.dart';
 import '../core/utils/constants.dart';
 import '../core/widgets/common_widgets.dart';
+import '../core/widgets/home_app_bar.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -96,12 +98,27 @@ class _LoginScreenState extends State<LoginScreen> {
     showSnack(context, '服务器地址已保存');
   }
 
+  Future<void> _goHome() async {
+    if (Navigator.of(context).canPop()) {
+      HomeController.goHome(context);
+      return;
+    }
+    final session = AppScope.read(context);
+    await session.ensureGuest();
+    if (!mounted) return;
+    if (!session.isLoggedIn) {
+      showSnack(context, '暂时无法连接服务器，请稍后重试');
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
     return Scaffold(
-      body: SafeArea(
-        child: Center(
+      body: Stack(
+        children: [
+          SafeArea(
+            child: Center(
           child: SingleChildScrollView(
             padding: const EdgeInsets.all(24),
             child: ConstrainedBox(
@@ -259,8 +276,19 @@ class _LoginScreenState extends State<LoginScreen> {
               ),
             ),
           ),
+          ),
         ),
-      ),
+        SafeArea(
+          child: Align(
+            alignment: Alignment.topLeft,
+            child: Padding(
+              padding: const EdgeInsets.all(8),
+              child: HomeEntryButton(onTap: _goHome),
+            ),
+          ),
+        ),
+      ],
+    ),
     );
   }
 }

@@ -3,8 +3,10 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 
 import '../core/state/app_scope.dart';
+import '../core/state/home_controller.dart';
 import '../core/utils/constants.dart';
 import '../core/utils/permissions.dart';
+import '../core/widgets/home_app_bar.dart';
 import '../models/models.dart';
 import '../services/system_service.dart';
 import 'files_screen.dart';
@@ -47,13 +49,27 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     _limitsTimer = Timer.periodic(const Duration(seconds: 10), (_) {
       _loadLimits();
     });
+    HomeController.tabIndex.addListener(_onHomeTabChanged);
   }
 
   @override
   void dispose() {
+    HomeController.tabIndex.removeListener(_onHomeTabChanged);
     _limitsTimer?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
+  }
+
+  void _onHomeTabChanged() {
+    final target = HomeController.tabIndex.value;
+    if (mounted && target != _index) {
+      setState(() => _index = target);
+    }
+  }
+
+  void _selectTab(int value) {
+    HomeController.tabIndex.value = value;
+    setState(() => _index = value);
   }
 
   @override
@@ -125,6 +141,8 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
 
     return Scaffold(
       appBar: AppBar(
+        leadingWidth: 92,
+        leading: const HomeEntryButton(compact: true),
         title: Text(_index == 0 ? '$appName · ${_titles[_index]}' : _titles[_index]),
         actions: [
           IconButton(
@@ -139,8 +157,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
               children: [
                 NavigationRail(
                   selectedIndex: _index,
-                  onDestinationSelected: (value) =>
-                      setState(() => _index = value),
+                  onDestinationSelected: _selectTab,
                   labelType: NavigationRailLabelType.all,
                   destinations: const [
                     NavigationRailDestination(
@@ -179,7 +196,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
           ? null
           : NavigationBar(
               selectedIndex: _index,
-              onDestinationSelected: (value) => setState(() => _index = value),
+              onDestinationSelected: _selectTab,
               destinations: const [
                 NavigationDestination(
                   icon: Icon(Icons.upload_file_outlined),

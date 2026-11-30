@@ -4,6 +4,7 @@ import '../core/api/api_exception.dart';
 import '../core/state/app_scope.dart';
 import '../core/utils/json_utils.dart';
 import '../core/widgets/common_widgets.dart';
+import '../core/widgets/home_app_bar.dart';
 import '../services/ai_service.dart';
 import 'login_screen.dart';
 
@@ -90,7 +91,7 @@ class _AiScreenState extends State<AiScreen> {
     final session = AppScope.of(context);
     if (session.isGuest) {
       return Scaffold(
-        appBar: AppBar(title: const Text('AI 助手')),
+        appBar: const HomeAppBar(title: 'AI 助手'),
         body: Center(
           child: Padding(
             padding: const EdgeInsets.all(24),
@@ -116,7 +117,7 @@ class _AiScreenState extends State<AiScreen> {
     final enabled = asBool(_status['enabled']);
     final provider = asString(_status['provider'], 'rule');
     return Scaffold(
-      appBar: AppBar(title: const Text('AI 助手')),
+      appBar: const HomeAppBar(title: 'AI 助手'),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [

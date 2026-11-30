@@ -7,9 +7,12 @@ import '../core/offline/image_engine.dart';
 import '../core/offline/offline_converter.dart';
 import '../core/utils/constants.dart';
 import '../core/widgets/common_widgets.dart';
+import '../core/widgets/home_app_bar.dart';
 
 class OfflineScreen extends StatefulWidget {
-  const OfflineScreen({super.key});
+  final bool pushed;
+
+  const OfflineScreen({super.key, this.pushed = false});
 
   @override
   State<OfflineScreen> createState() => _OfflineScreenState();
@@ -105,7 +108,7 @@ class _OfflineScreenState extends State<OfflineScreen> {
   @override
   Widget build(BuildContext context) {
     final targets = _targets;
-    return ListView(
+    final content = ListView(
       padding: const EdgeInsets.all(16),
       children: [
         SectionCard(
@@ -209,5 +212,11 @@ class _OfflineScreenState extends State<OfflineScreen> {
           ),
       ],
     );
+    return widget.pushed
+        ? Scaffold(
+            appBar: const HomeAppBar(title: '离线转换'),
+            body: content,
+          )
+        : content;
   }
 }

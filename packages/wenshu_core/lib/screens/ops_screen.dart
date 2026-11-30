@@ -4,6 +4,7 @@ import '../core/api/api_exception.dart';
 import '../core/utils/formatters.dart';
 import '../core/utils/json_utils.dart';
 import '../core/widgets/common_widgets.dart';
+import '../core/widgets/home_app_bar.dart';
 import '../services/ops_service.dart';
 
 class OpsScreen extends StatefulWidget {
@@ -78,7 +79,7 @@ class _OpsScreenState extends State<OpsScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('运维端')),
+      appBar: const HomeAppBar(title: '运维端'),
       body: _loading
           ? const LoadingView()
           : _error != null

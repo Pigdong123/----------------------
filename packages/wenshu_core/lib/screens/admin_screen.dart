@@ -5,6 +5,7 @@ import '../core/utils/constants.dart';
 import '../core/utils/formatters.dart';
 import '../core/utils/json_utils.dart';
 import '../core/widgets/common_widgets.dart';
+import '../core/widgets/home_app_bar.dart';
 import '../models/models.dart';
 import '../services/admin_service.dart';
 
@@ -16,8 +17,8 @@ class AdminScreen extends StatelessWidget {
     return DefaultTabController(
       length: 4,
       child: Scaffold(
-        appBar: AppBar(
-          title: const Text('管理端'),
+        appBar: HomeAppBar(
+          title: '管理端',
           bottom: const TabBar(
             isScrollable: true,
             tabs: [
