@@ -4,17 +4,13 @@ const String appName = '文枢';
 const String appVersion = '1.0.0';
 const int maxUploadBytes = 200 * 1024 * 1024;
 
+// 与后端 campus.file.allowed-extensions 保持一致；目标格式仍由上传后 /formats 推荐动态决定
 const List<String> allowedExtensions = [
-  'doc',
-  'docx',
-  'ppt',
-  'pptx',
-  'flac',
-  'wav',
-  'm4a',
-  'png',
-  'jpg',
-  'jpeg',
+  'doc', 'docx', 'ppt', 'pptx', 'pdf', 'pages', 'caj', 'djvu', 'djv',
+  'flac', 'wav', 'm4a', 'mp3', 'ogg', 'ncm',
+  'png', 'jpg', 'jpeg', 'heic', 'heif', 'webp', 'bmp', 'tiff',
+  'm4s', 'mov', 'hevc', 'mkv', 'avi', 'mp4',
+  'srt', 'vtt', 'ass', 'ssa',
 ];
 
 const Map<String, String> roleLabels = {

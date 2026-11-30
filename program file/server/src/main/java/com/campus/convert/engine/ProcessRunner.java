@@ -30,6 +30,10 @@ public final class ProcessRunner {
         Process process = null;
         try {
             process = processBuilder.start();
+            Process running = process;
+            // 后台持续读走合并输出，避免子进程输出超过管道缓冲（Linux 64KB）导致阻塞死锁
+            CompletableFuture<String> output =
+                    CompletableFuture.supplyAsync(() -> readStream(running.getInputStream()));
             boolean finished = process.waitFor(Math.max(1, timeoutMinutes), TimeUnit.MINUTES);
             if (!finished) {
                 process.destroyForcibly();
@@ -38,7 +42,7 @@ public final class ProcessRunner {
             }
             int exit = process.exitValue();
             if (exit != 0) {
-                String detail = readOutput(process);
+                String detail = output.join();
                 throw new BizException(ResultCode.TASK_CONVERT_FAILED,
                         engineName + "转换失败(exit=" + exit + "): " + abbreviate(detail));
             }
@@ -102,14 +106,6 @@ public final class ProcessRunner {
     private static String readStream(InputStream in) {
         try (InputStream stream = in) {
             return new String(stream.readAllBytes(), StandardCharsets.UTF_8);
-        } catch (IOException e) {
-            return "";
-        }
-    }
-
-    private static String readOutput(Process process) {
-        try (InputStream in = process.getInputStream()) {
-            return new String(in.readAllBytes(), StandardCharsets.UTF_8);
         } catch (IOException e) {
             return "";
         }

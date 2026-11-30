@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 
 import '../utils/json_utils.dart';
 import 'api_exception.dart';
+import 'runtime_config.dart';
 
 class ApiClient {
   ApiClient._();
@@ -26,7 +27,13 @@ class ApiClient {
   static String defaultBaseUrl() {
     const override = String.fromEnvironment('API_BASE_URL');
     if (override.isNotEmpty) return override;
-    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
+    final runtime = runtimeApiBaseUrl();
+    if (runtime != null && runtime.isNotEmpty) return runtime;
+    if (kIsWeb) {
+      // 部署时与前端同源，由 nginx 反向代理 /api/ 到后端，无需 CORS
+      return '/api';
+    }
+    if (defaultTargetPlatform == TargetPlatform.android) {
       return 'http://10.0.2.2:8080/api';
     }
     return 'http://localhost:8080/api';

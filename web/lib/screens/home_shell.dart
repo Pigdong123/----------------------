@@ -4,6 +4,7 @@ import '../core/utils/constants.dart';
 import '../core/utils/permissions.dart';
 import 'files_screen.dart';
 import 'notifications_screen.dart';
+import 'offline_screen.dart';
 import 'profile_screen.dart';
 import 'task_list_screen.dart';
 import 'upload_screen.dart';
@@ -18,11 +19,12 @@ class HomeShell extends StatefulWidget {
 class _HomeShellState extends State<HomeShell> {
   int _index = 0;
 
-  static const _titles = ['上传转换', '转换任务', '我的文件', '我的'];
+  static const _titles = ['上传转换', '转换任务', '我的文件', '离线工具', '我的'];
   static const _pages = [
     UploadScreen(),
     TaskListScreen(),
     FilesScreen(),
+    OfflineScreen(),
     ProfileScreen(),
   ];
 
@@ -81,6 +83,11 @@ class _HomeShellState extends State<HomeShell> {
                       label: Text('文件'),
                     ),
                     NavigationRailDestination(
+                      icon: Icon(Icons.bolt_outlined),
+                      selectedIcon: Icon(Icons.bolt),
+                      label: Text('离线'),
+                    ),
+                    NavigationRailDestination(
                       icon: Icon(Icons.person_outline),
                       selectedIcon: Icon(Icons.person),
                       label: Text('我的'),
@@ -112,6 +119,11 @@ class _HomeShellState extends State<HomeShell> {
                   icon: Icon(Icons.folder_outlined),
                   selectedIcon: Icon(Icons.folder),
                   label: '文件',
+                ),
+                NavigationDestination(
+                  icon: Icon(Icons.bolt_outlined),
+                  selectedIcon: Icon(Icons.bolt),
+                  label: '离线',
                 ),
                 NavigationDestination(
                   icon: Icon(Icons.person_outline),
