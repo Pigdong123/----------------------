@@ -8,6 +8,7 @@ import '../core/state/home_route.dart';
 import '../core/utils/constants.dart';
 import '../core/utils/permissions.dart';
 import '../core/widgets/home_app_bar.dart';
+import '../core/widgets/limits_banner.dart';
 import '../models/models.dart';
 import '../services/system_service.dart';
 import 'files_screen.dart';
@@ -106,34 +107,6 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     }
   }
 
-  Widget _limitsBar() {
-    final limits = _limits;
-    if (limits == null) return const SizedBox.shrink();
-    final scheme = Theme.of(context).colorScheme;
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-      color: scheme.surfaceContainerHighest,
-      child: Row(
-        children: [
-          Icon(Icons.speed, size: 18, color: scheme.onSurfaceVariant),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Text(
-              '并发 ${limits.running}/${limits.roleLimit} · 排队 ${limits.queued}/${limits.redline}',
-              style: Theme.of(context).textTheme.bodySmall,
-            ),
-          ),
-          if (limits.queued >= limits.redline)
-            Text(
-              '可切离线端',
-              style: TextStyle(color: scheme.error, fontSize: 12),
-            ),
-        ],
-      ),
-    );
-  }
-
   void _openNotifications() {
     Navigator.of(context).push(
       MaterialPageRoute(builder: (_) => const NotificationsScreen()),
@@ -145,7 +118,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     final wide = MediaQuery.sizeOf(context).width >= 900;
     final body = Column(
       children: [
-        _limitsBar(),
+        LimitsBanner(limits: _limits),
         Expanded(child: IndexedStack(index: _index, children: _pages)),
       ],
     );
