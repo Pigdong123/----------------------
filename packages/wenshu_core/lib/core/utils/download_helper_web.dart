@@ -3,13 +3,14 @@ import 'dart:html' as html;
 import 'dart:typed_data';
 
 import 'package:file_picker/file_picker.dart';
+import 'package:file_picker_web/file_picker_web.dart';
 
 import 'download_result.dart';
 
-/// 浏览器下载：优先调 file_picker 的 saveFile —— Web 上它会走浏览器"另存为"
+/// 浏览器下载：显式要求 file_picker 弹出浏览器"另存为"对话框
 /// （Chromium 系基于 File System Access API），让用户自己选保存位置与文件名。
-/// 若浏览器不支持/被拦截，则回退到普通下载（位置由浏览器下载设置决定），
-/// 并把这一事实告诉界面，避免提示"已保存到 xxx"误导用户。
+/// 浏览器不支持、或拿不到用户手势时回退为普通下载，
+/// 并明确告知"位置取决于浏览器下载设置"，避免误导。
 Future<DownloadResult> saveDownload(
   Uint8List bytes,
   String filename,
@@ -21,12 +22,17 @@ Future<DownloadResult> saveDownload(
       fileName: filename,
       bytes: bytes,
       mimeType: mimeType,
+      webOptions: const FilePickerWebOptions(
+        saveMode: WebSaveFileMode.dialog,
+      ),
     );
     if (uri == null) {
+      // 用户点了取消
       return const DownloadResult.cancelled();
     }
-    return DownloadResult.saved(uri.toString());
+    return DownloadResult.saved(uri.path.isEmpty ? filename : uri.path);
   } catch (_) {
+    // 浏览器不支持 save picker，或调用未带用户手势：退化为普通下载
     _downloadWithAnchor(bytes, filename, mimeType);
     return const DownloadResult.handedToBrowser();
   }
