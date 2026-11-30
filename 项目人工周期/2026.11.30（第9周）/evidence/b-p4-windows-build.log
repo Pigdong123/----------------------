@@ -1,0 +1,11 @@
+flutter : Building with plugins requires symlink support.
+所在位置 行:4 字符: 1
++ flutter build windows --release 2>&1 | Tee-Object -FilePath "E:\默认文件夹 ...
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (Building with p...ymlink support.:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+
+Please enable Developer Mode in your system settings. Run
+  start ms-settings:developers
+to open settings.

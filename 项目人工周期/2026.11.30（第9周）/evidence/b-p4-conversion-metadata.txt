@@ -1,0 +1,36 @@
+P4 offline conversion evidence
+Generated: 2026-12-01
+Host: Windows 10.0.26200.9711 (Flutter 3.50.0 / Dart 3.14.0)
+
+## File hashes (SHA-256)
+b-p4-jpg-source.jpg  bytes=2092  sha256=F264CF9BA21272B33C99558EB02FF6EF5B5771D07972B66C8A64F61D368183BB
+b-p4-jpg-source.png  bytes=8456  sha256=B07406B71C0E071C5BC553598DAACD0D89189AA91C303A015842A1ED8E23B39A
+b-p4-png-source.png  bytes=391   sha256=08DEFF7022D1BC6DDAAB16D3CF173E4E99C240AA2E3E595DE996E2166980CDF4
+b-p4-png-source.webp bytes=604   sha256=D58D918505273D065ACDC94F3AF26193BDFE253F7CC940DE639C08A84D9592D8
+b-p4-wav-source.mp3  bytes=17179 sha256=8AFE73417FBE4CF70E33BEA8811A19055B53444BCF4EF3C4F7865AF3115DED4E
+b-p4-wav-source.wav  bytes=88278 sha256=1B48733D50D0BF100A5B18DDFB6DF10904121FEC17D4E5C6C112D2BA07BB1A81
+
+## ffmpeg
+where.exe ffmpeg
+C:\Users\pigdo\.dsh\tools\ffmpeg-9.0.2-essentials_build\bin\ffmpeg.exe
+ffmpeg version 9.0.2-essentials_build-www.gyan.dev Copyright (c) 2000-2026 the FFmpeg developers
+
+## ffprobe b-p4-png-source.webp
+codec_name=webp
+width=160
+height=120
+
+## ffprobe b-p4-jpg-source.png
+codec_name=png
+width=120
+height=80
+
+## ffprobe b-p4-wav-source.mp3
+format_name=mp3
+duration=1.000000
+bit_rate=137432
+
+## ffprobe b-p4-wav-source.wav
+format_name=wav
+duration=1.000000
+bit_rate=706224

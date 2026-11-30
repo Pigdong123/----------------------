@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <title>P4 Windows 实际离线转换产物</title>
+  <style>
+    body { margin: 24px; background: #11151b; color: #e8edf3; font-family: "Microsoft YaHei", sans-serif; }
+    h1 { margin: 0 0 8px; font-size: 22px; }
+    p { margin: 0 0 20px; color: #aab6c3; font-size: 13px; }
+    .grid { display: flex; gap: 20px; align-items: flex-start; flex-wrap: wrap; }
+    figure { margin: 0; background: #1b222c; border: 1px solid #34404f; border-radius: 10px; padding: 12px; }
+    img { display: block; width: 320px; height: auto; image-rendering: auto; border-radius: 6px; }
+    figcaption { margin-top: 8px; color: #cdd7e2; font-size: 12px; line-height: 1.6; }
+    code { color: #8fd3ff; }
+    pre { margin-top: 18px; padding: 12px; background: #1b222c; border: 1px solid #34404f; border-radius: 8px; font-size: 12px; line-height: 1.6; color: #cdd7e2; white-space: pre-wrap; }
+  </style>
+</head>
+<body>
+  <h1>P4 Windows 实际离线转换产物</h1>
+  <p>由 <code>OfflineConverter</code> 在 Windows 主机实际落盘；本页仅做产物对照，不是应用界面截图。</p>
+  <div class="grid">
+    <figure>
+      <img src="b-p4-png-source.png" alt="PNG source">
+      <figcaption>源文件：<code>b-p4-png-source.png</code><br>PNG · 160×120</figcaption>
+    </figure>
+    <figure>
+      <img src="b-p4-png-source.webp" alt="WEBP output">
+      <figcaption>输出：<code>b-p4-png-source.webp</code><br>PNG → WEBP · ffprobe 可读 160×120</figcaption>
+    </figure>
+    <figure>
+      <img src="b-p4-jpg-source.jpg" alt="JPG source">
+      <figcaption>源文件：<code>b-p4-jpg-source.jpg</code><br>JPG · 120×80</figcaption>
+    </figure>
+    <figure>
+      <img src="b-p4-jpg-source.png" alt="PNG output">
+      <figcaption>输出：<code>b-p4-jpg-source.png</code><br>JPG → PNG · ffprobe 可读 120×80</figcaption>
+    </figure>
+  </div>
+  <pre>ffprobe b-p4-png-source.webp
+codec_name=webp
+width=160
+height=120
+
+ffprobe b-p4-jpg-source.png
+codec_name=png
+width=120
+height=80
+
+ffprobe b-p4-wav-source.mp3
+format_name=mp3
+duration=1.000000
+bit_rate=137432</pre>
+</body>
+</html>

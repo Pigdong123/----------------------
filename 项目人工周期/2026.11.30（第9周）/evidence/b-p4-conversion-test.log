@@ -1,0 +1,16 @@
+00:00 +0: loading E:/默认文件夹/文档/个人/大学/大二/大二上/软件工程/小组项目-校园课程资源格式适配与转换服务系统-AgentB/packages/wenshu_core/test/offline_converter_real_test.dart
+00:00 +0: (setUpAll)
+00:00 +0: PNG -> WEBP 真实落盘后可解码
+B_P4_PNG_WEBP=E:\默认文件夹\文档\个人\大学\大二\大二上\软件工程\小组项目-校园课程资源格式适配与转换服务系统-AgentB\项目人工周期\2026.11.30（第9周）\evidence\b-p4-png-source.webp bytes=604
+00:00 +1: JPG -> PNG 真实落盘后可解码
+B_P4_JPG_PNG=E:\默认文件夹\文档\个人\大学\大二\大二上\软件工程\小组项目-校园课程资源格式适配与转换服务系统-AgentB\项目人工周期\2026.11.30（第9周）\evidence\b-p4-jpg-source.png bytes=8456
+00:00 +2: WAV -> MP3 真实落盘后 ffprobe 可读取
+B_P4_WAV_MP3=E:\默认文件夹\文档\个人\大学\大二\大二上\软件工程\小组项目-校园课程资源格式适配与转换服务系统-AgentB\项目人工周期\2026.11.30（第9周）\evidence\b-p4-wav-source.mp3 bytes=17179 ffprobe={
+     "format": {
+         "format_name": "mp3",
+         "duration": "1.000000"
+     }
+ }
+ 
+00:00 +3: (tearDownAll)
+00:00 +3: All tests passed!
