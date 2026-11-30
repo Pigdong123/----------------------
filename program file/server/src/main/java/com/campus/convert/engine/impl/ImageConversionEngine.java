@@ -30,8 +30,9 @@ import java.util.concurrent.TimeUnit;
 @Slf4j
 public class ImageConversionEngine implements ConversionEngine {
 
-    private static final Set<String> SOURCE_EXTS = Set.of("png", "jpg", "jpeg", "heic", "heif");
-    private static final Set<String> TARGET_EXTS = Set.of("webp", "jpg", "png");
+    private static final Set<String> SOURCE_EXTS =
+            Set.of("png", "jpg", "jpeg", "webp", "bmp", "tiff", "tif", "heic", "heif");
+    private static final Set<String> TARGET_EXTS = Set.of("webp", "jpg", "jpeg", "png", "pdf");
 
     @Value("${campus.engine.imagemagick-path:convert}")
     private String imagemagickPath;

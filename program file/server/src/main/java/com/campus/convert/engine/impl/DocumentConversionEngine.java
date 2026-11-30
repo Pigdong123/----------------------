@@ -37,8 +37,9 @@ import java.util.concurrent.TimeUnit;
 @Slf4j
 public class DocumentConversionEngine implements ConversionEngine {
 
-    private static final Set<String> SOURCE_EXTS = Set.of("doc", "docx", "ppt", "pptx");
-    private static final Set<String> TARGET_EXTS = Set.of("pdf");
+    private static final Set<String> SOURCE_EXTS =
+            Set.of("doc", "docx", "ppt", "pptx", "pdf");
+    private static final Set<String> TARGET_EXTS = Set.of("pdf", "png", "jpg");
 
     @Value("${campus.engine.libreoffice-path:soffice}")
     private String libreofficePath;
@@ -53,8 +54,12 @@ public class DocumentConversionEngine implements ConversionEngine {
 
     @Override
     public boolean supports(String sourceExt, String targetExt) {
-        return SOURCE_EXTS.contains(sourceExt.toLowerCase(Locale.ROOT))
-                && TARGET_EXTS.contains(targetExt.toLowerCase(Locale.ROOT));
+        String src = sourceExt.toLowerCase(Locale.ROOT);
+        String tgt = targetExt.toLowerCase(Locale.ROOT);
+        if (src.equals(tgt)) {
+            return false;
+        }
+        return SOURCE_EXTS.contains(src) && TARGET_EXTS.contains(tgt);
     }
 
     @Override
@@ -71,7 +76,12 @@ public class DocumentConversionEngine implements ConversionEngine {
         String profileDir = Paths.get(System.getProperty("java.io.tmpdir"),
                 "lo-profile-" + task.getId()).toUri().toString();
 
-        log.info("文档转换开始: taskId={}, clarity={}, outDir={}", task.getId(), clarity, outDir);
+        String fileName = target.getFileName().toString();
+        int dot = fileName.lastIndexOf('.');
+        String targetExt = dot >= 0 ? fileName.substring(dot + 1).toLowerCase(Locale.ROOT) : "pdf";
+
+        log.info("文档转换开始: taskId={}, clarity={}, target={}, outDir={}",
+                task.getId(), clarity, targetExt, outDir);
 
         List<String> command = new ArrayList<>();
         command.add(libreofficePath);
@@ -80,14 +90,14 @@ public class DocumentConversionEngine implements ConversionEngine {
         command.add("--nolockcheck");
         command.add("-env:UserInstallation=" + profileDir);
         command.add("--convert-to");
-        command.add("pdf");
+        command.add(targetExt);
         command.add("--outdir");
         command.add(outDir.toString());
         command.add(sourcePath);
 
         ProcessRunner.run(command, taskTimeoutMinutes, "LibreOffice");
 
-        Path produced = outDir.resolve(EngineSupport.baseName(sourcePath) + ".pdf");
+        Path produced = outDir.resolve(EngineSupport.baseName(sourcePath) + "." + targetExt);
         try {
             if (!produced.toAbsolutePath().normalize().equals(target)) {
                 Files.move(produced, target, StandardCopyOption.REPLACE_EXISTING);

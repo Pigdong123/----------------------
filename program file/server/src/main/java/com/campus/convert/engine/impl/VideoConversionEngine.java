@@ -31,8 +31,9 @@ import java.util.concurrent.TimeUnit;
 @Slf4j
 public class VideoConversionEngine implements ConversionEngine {
 
-    private static final Set<String> SOURCE_EXTS = Set.of("m4s", "mov", "hevc", "mkv", "avi");
-    private static final Set<String> TARGET_EXTS = Set.of("mp4");
+    private static final Set<String> SOURCE_EXTS =
+            Set.of("m4s", "mov", "hevc", "mkv", "avi", "mp4", "webm");
+    private static final Set<String> TARGET_EXTS = Set.of("mp4", "gif");
     private static final Set<String> ALLOWED_VCODECS = Set.of("libx264", "libx265");
     private static final Set<String> ALLOWED_PRESETS = Set.of(
             "ultrafast", "superfast", "veryfast", "faster", "fast",
@@ -60,6 +61,14 @@ public class VideoConversionEngine implements ConversionEngine {
         EngineSupport.ensureParent(targetPath);
         String mode = JsonParams.string(task.getParams(), "mode", "auto");
         String sourceExt = ext(sourcePath);
+
+        // GIF 单独走一条轻量命令（限帧率+缩放），不参与封装/转码分支
+        if ("gif".equals(ext(targetPath))) {
+            runGif(sourceExt, sourcePath, targetPath);
+            EngineSupport.ensureOutput(targetPath, "ffmpeg(gif)");
+            log.info("视频转 GIF 完成: taskId={}", task.getId());
+            return task;
+        }
 
         if (!"transcode".equalsIgnoreCase(mode)) {
             try {
@@ -113,6 +122,16 @@ public class VideoConversionEngine implements ConversionEngine {
         command.add("128k");
         command.add("-movflags");
         command.add("+faststart");
+        command.add(targetPath);
+        ProcessRunner.run(command, taskTimeoutMinutes, "ffmpeg");
+    }
+
+    private void runGif(String sourceExt, String sourcePath, String targetPath) {
+        List<String> command = baseCommand(sourceExt, sourcePath);
+        command.add("-vf");
+        command.add("fps=10,scale=480:-1:flags=lanczos");
+        command.add("-loop");
+        command.add("0");
         command.add(targetPath);
         ProcessRunner.run(command, taskTimeoutMinutes, "ffmpeg");
     }

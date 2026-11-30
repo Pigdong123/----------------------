@@ -178,4 +178,30 @@ INSERT INTO format_template (source_ext, target_ext, engine, params_schema, enab
 ('jpeg', 'txt',   'FORMULA_OCR', NULL, 1),
 ('png',  'latex', 'FORMULA_OCR', NULL, 1),
 ('jpg',  'latex', 'FORMULA_OCR', NULL, 1),
-('heic', 'txt',   'FORMULA_OCR', NULL, 1);
+('heic', 'txt',   'FORMULA_OCR', NULL, 1),
+-- ===== v3 扩展：补全"能上传但无目标"的格式 =====
+-- PDF 作为源（LibreOffice 导出，仅首页）
+('pdf',  'png',   'LIBREOFFICE', NULL, 1),
+('pdf',  'jpg',   'LIBREOFFICE', NULL, 1),
+-- 图片互转 + 图片转 PDF（ImageMagick）
+('webp', 'png',   'IMAGEMAGICK', JSON_OBJECT('quality', JSON_OBJECT('type','integer','default',90,'min',10,'max',100)), 1),
+('webp', 'jpg',   'IMAGEMAGICK', JSON_OBJECT('quality', JSON_OBJECT('type','integer','default',90,'min',10,'max',100)), 1),
+('webp', 'pdf',   'IMAGEMAGICK', JSON_OBJECT('quality', JSON_OBJECT('type','integer','default',90,'min',10,'max',100)), 1),
+('bmp',  'webp',  'IMAGEMAGICK', JSON_OBJECT('quality', JSON_OBJECT('type','integer','default',90,'min',10,'max',100)), 1),
+('bmp',  'jpg',   'IMAGEMAGICK', JSON_OBJECT('quality', JSON_OBJECT('type','integer','default',90,'min',10,'max',100)), 1),
+('bmp',  'png',   'IMAGEMAGICK', NULL, 1),
+('tiff', 'jpg',   'IMAGEMAGICK', JSON_OBJECT('quality', JSON_OBJECT('type','integer','default',90,'min',10,'max',100)), 1),
+('tiff', 'png',   'IMAGEMAGICK', NULL, 1),
+('tiff', 'webp',  'IMAGEMAGICK', JSON_OBJECT('quality', JSON_OBJECT('type','integer','default',90,'min',10,'max',100)), 1),
+('png',  'pdf',   'IMAGEMAGICK', JSON_OBJECT('quality', JSON_OBJECT('type','integer','default',90,'min',10,'max',100)), 1),
+('jpg',  'pdf',   'IMAGEMAGICK', JSON_OBJECT('quality', JSON_OBJECT('type','integer','default',90,'min',10,'max',100)), 1),
+('jpeg', 'pdf',   'IMAGEMAGICK', JSON_OBJECT('quality', JSON_OBJECT('type','integer','default',90,'min',10,'max',100)), 1),
+-- 音频互转与音轨提取（ffmpeg）
+('mp3',  'wav',   'FFMPEG', NULL, 1),
+('mp3',  'flac',  'FFMPEG', NULL, 1),
+('ogg',  'mp3',   'FFMPEG', JSON_OBJECT('bitrate', JSON_OBJECT('type','enum','default','192k','enum','["128k","192k","256k","320k"]')), 1),
+('ogg',  'wav',   'FFMPEG', NULL, 1),
+('mp4',  'mp3',   'FFMPEG', JSON_OBJECT('bitrate', JSON_OBJECT('type','enum','default','192k','enum','["128k","192k","256k","320k"]')), 1),
+-- 视频补充
+('avi',  'mp4',   'FFMPEG', NULL, 1),
+('mp4',  'gif',   'FFMPEG', NULL, 1);
