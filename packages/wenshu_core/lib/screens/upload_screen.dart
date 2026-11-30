@@ -3,10 +3,12 @@ import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../core/api/api_exception.dart';
+import '../core/state/home_controller.dart';
 import '../core/utils/constants.dart';
 import '../core/utils/formatters.dart';
 import '../core/utils/json_utils.dart';
 import '../core/utils/permissions.dart';
+import '../core/web/web_file_drop.dart';
 import '../core/widgets/common_widgets.dart';
 import '../core/widgets/format_grid.dart';
 import '../models/models.dart';
@@ -30,8 +32,12 @@ class _UploadScreenState extends State<UploadScreen> {
   final _fileService = FileService();
   final _taskService = TaskService();
   late final FormatCatalogService _formatService;
+  late final WebFileDropController _webDrop;
   final _scrollController = ScrollController();
   final _formatKey = GlobalKey();
+
+  bool _dragActive = false;
+  bool _uploadHovered = false;
 
   FormatCatalog? _catalog;
   bool _formatsLoading = true;
@@ -57,15 +63,50 @@ class _UploadScreenState extends State<UploadScreen> {
   void initState() {
     super.initState();
     _formatService = widget.formatService ?? FormatCatalogService();
+    _webDrop = WebFileDropController(
+      onActive: _onDragActive,
+      onFiles: _onDroppedFiles,
+    );
     _scrollController.addListener(_onHomeScroll);
     _loadFormats();
   }
 
   @override
   void dispose() {
+    _webDrop.dispose();
     _scrollController.removeListener(_onHomeScroll);
     _scrollController.dispose();
     super.dispose();
+  }
+
+  void _onDragActive(bool active) {
+    if (!mounted || HomeController.tabIndex.value != 0) return;
+    if (_dragActive != active) setState(() => _dragActive = active);
+  }
+
+  Future<void> _onDroppedFiles(List<WebDroppedFile> files) async {
+    if (!mounted || HomeController.tabIndex.value != 0) return;
+    if (files.length > 1) {
+      setState(() => _error = '一次拖入一个文件；批量提交请使用按钮');
+      return;
+    }
+    final file = files.first;
+    final dot = file.name.lastIndexOf('.');
+    final ext = dot < 0 ? '' : file.name.substring(dot + 1).toLowerCase();
+    if (!allowedExtensions.contains(ext)) {
+      setState(() => _error = '不支持的文件格式：${ext.isEmpty ? '无后缀' : '.$ext'}');
+      return;
+    }
+    if (file.size > maxUploadBytes) {
+      setState(() => _error = '文件超过 200MB 限制');
+      return;
+    }
+    await _applySelectedFile(
+      name: file.name,
+      path: null,
+      bytes: file.bytes,
+      size: file.size,
+    );
   }
 
   void _onHomeScroll() {
@@ -128,21 +169,37 @@ class _UploadScreenState extends State<UploadScreen> {
       }
       final path = file.path;
       final bytes = path == null ? await file.readAsBytes() : null;
-      setState(() {
-        _fileName = file.name;
-        _filePath = path;
-        _bytes = bytes;
-        _fileSize = size;
-        _upload = null;
-        _created = null;
-        _progress = null;
-      });
-      await _uploadFile();
+      await _applySelectedFile(
+        name: file.name,
+        path: path,
+        bytes: bytes,
+        size: size,
+      );
     } catch (error) {
       if (mounted) setState(() => _error = '选择文件失败：$error');
     } finally {
       if (mounted) setState(() => _picking = false);
     }
+  }
+
+  Future<void> _applySelectedFile({
+    required String name,
+    required String? path,
+    required Uint8List? bytes,
+    required int size,
+  }) async {
+    if (!mounted) return;
+    setState(() {
+      _fileName = name;
+      _filePath = path;
+      _bytes = bytes;
+      _fileSize = size;
+      _upload = null;
+      _created = null;
+      _progress = null;
+      _error = null;
+    });
+    await _uploadFile();
   }
 
   Future<void> _uploadFile() async {
@@ -424,6 +481,128 @@ class _UploadScreenState extends State<UploadScreen> {
     );
   }
 
+  Widget _uploadArea(BuildContext context, UploadResponse? upload) {
+    final scheme = Theme.of(context).colorScheme;
+    final highlighted = _dragActive || _uploadHovered;
+    return MouseRegion(
+      cursor: SystemMouseCursors.basic,
+      onEnter: (_) => setState(() => _uploadHovered = true),
+      onExit: (_) => setState(() => _uploadHovered = false),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 160),
+        curve: Curves.easeOutCubic,
+        padding: const EdgeInsets.all(18),
+        decoration: BoxDecoration(
+          color: _dragActive
+              ? scheme.primaryContainer.withValues(alpha: 0.72)
+              : highlighted
+              ? scheme.surfaceContainerHigh
+              : scheme.surfaceContainerHighest.withValues(alpha: 0.55),
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(
+            color: highlighted ? scheme.primary : scheme.outlineVariant,
+            width: highlighted ? 2 : 1,
+          ),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Icon(
+              _dragActive
+                  ? Icons.file_download_outlined
+                  : Icons.cloud_upload_outlined,
+              size: 44,
+              color: highlighted ? scheme.primary : scheme.onSurfaceVariant,
+            ),
+            const SizedBox(height: 8),
+            Text(
+              _dragActive ? '松开即可上传' : '拖拽文件到此处，或选择文件',
+              textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              '支持课件、听力与图片 · 单文件 ≤200MB',
+              textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                color: scheme.onSurfaceVariant,
+              ),
+            ),
+            const SizedBox(height: 14),
+            Wrap(
+              alignment: WrapAlignment.center,
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                FilledButton.icon(
+                  onPressed: _picking || _uploading ? null : _pickFile,
+                  icon: const Icon(Icons.attach_file),
+                  label: Text(_picking ? '正在打开文件选择器…' : '选择文件'),
+                ),
+                OutlinedButton.icon(
+                  onPressed: _picking || _uploading || _batchBusy
+                      ? null
+                      : _pickBatch,
+                  icon: _batchBusy
+                      ? const SizedBox(
+                          width: 16,
+                          height: 16,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(Icons.library_add_outlined),
+                  label: Text(_batchBusy ? '批量提交中…' : '批量提交（顺序）'),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            Text(
+              '支持 doc/docx/ppt/pptx、flac/wav/m4a、png/jpg/jpeg 等。',
+              textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+            if (_fileName != null) ...[
+              const SizedBox(height: 12),
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.insert_drive_file_outlined),
+                title: Text(_fileName!),
+                subtitle: Text(formatBytes(_fileSize)),
+                trailing: _uploading
+                    ? const SizedBox(
+                        width: 20,
+                        height: 20,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : (upload == null
+                          ? TextButton(
+                              onPressed: _pickFile,
+                              child: const Text('重新上传'),
+                            )
+                          : const Icon(
+                              Icons.check_circle,
+                              color: Color(0xFF43A047),
+                            )),
+              ),
+              if (_uploading) ...[
+                const SizedBox(height: 8),
+                LinearProgressIndicator(value: _progress),
+                const SizedBox(height: 4),
+                Text(
+                  _progress == null
+                      ? '上传中…'
+                      : '上传 ${formatPercent(_progress)}',
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+              ],
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final upload = _upload;
@@ -441,79 +620,7 @@ class _UploadScreenState extends State<UploadScreen> {
               _homeBrand(context),
               SectionCard(
                 title: '选择课程资源',
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Text(
-                      '支持课件、听力与图片：doc/docx/ppt/pptx、flac/wav/m4a、png/jpg/jpeg。',
-                      style: Theme.of(context).textTheme.bodySmall,
-                    ),
-                    const SizedBox(height: 12),
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
-                      children: [
-                        OutlinedButton.icon(
-                          onPressed: _picking || _uploading ? null : _pickFile,
-                          icon: const Icon(Icons.attach_file),
-                          label: Text(_picking ? '正在打开文件选择器…' : '选择文件'),
-                        ),
-                        TextButton.icon(
-                          onPressed: _picking || _uploading || _batchBusy
-                              ? null
-                              : _pickBatch,
-                          icon: _batchBusy
-                              ? const SizedBox(
-                                  width: 16,
-                                  height: 16,
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 2,
-                                  ),
-                                )
-                              : const Icon(Icons.library_add_outlined),
-                          label: Text(
-                            _batchBusy ? '批量提交中…' : '批量提交（顺序）',
-                          ),
-                        ),
-                      ],
-                    ),
-                    if (_fileName != null) ...[
-                      const SizedBox(height: 12),
-                      ListTile(
-                        contentPadding: EdgeInsets.zero,
-                        leading: const Icon(Icons.insert_drive_file_outlined),
-                        title: Text(_fileName!),
-                        subtitle: Text(formatBytes(_fileSize)),
-                        trailing: _uploading
-                            ? const SizedBox(
-                                width: 20,
-                                height: 20,
-                                child: CircularProgressIndicator(strokeWidth: 2),
-                              )
-                            : (upload == null
-                                  ? TextButton(
-                                      onPressed: _pickFile,
-                                      child: const Text('重新上传'),
-                                    )
-                                  : const Icon(
-                                      Icons.check_circle,
-                                      color: Color(0xFF43A047),
-                                    )),
-                      ),
-                      if (_uploading) ...[
-                        const SizedBox(height: 8),
-                        LinearProgressIndicator(value: _progress),
-                        const SizedBox(height: 4),
-                        Text(
-                          _progress == null
-                              ? '上传中…'
-                              : '上传 ${formatPercent(_progress)}',
-                          style: Theme.of(context).textTheme.bodySmall,
-                        ),
-                      ],
-                    ],
-                  ],
-                ),
+                child: _uploadArea(context, upload),
               ),
               if (upload != null)
                 SectionCard(

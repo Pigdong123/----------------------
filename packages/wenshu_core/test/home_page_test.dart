@@ -61,6 +61,7 @@ void main() {
 
     expect(find.text('文枢'), findsOneWidget);
     expect(find.text('选择课程资源'), findsOneWidget);
+    expect(find.text('拖拽文件到此处，或选择文件'), findsOneWidget);
     expect(find.text('向下滚动查看支持的格式'), findsOneWidget);
     expect(find.text('查看支持的格式'), findsOneWidget);
     expect(find.text('支持的格式'), findsNothing);
