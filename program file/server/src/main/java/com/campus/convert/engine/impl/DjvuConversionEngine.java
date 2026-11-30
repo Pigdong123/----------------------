@@ -16,6 +16,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
+import java.util.concurrent.TimeUnit;
 
 /**
  * DjVu 转换引擎（外部工具 ddjvu）：djvu → pdf
@@ -64,11 +65,26 @@ public class DjvuConversionEngine implements ConversionEngine {
         return task;
     }
 
+    /**
+     * ddjvu 没有 --version，`--help` 会打印用法但以非零码退出，因此这里不认退出码，
+     * 只要能把 "Usage" 打出来就认为工具可用。
+     */
     @Override
     public boolean healthCheck() {
         try {
-            ProcessRunner.runAndCapture(List.of(ddjvuPath, "--help"), 1, "ddjvu");
-            return true;
+            Process process = new ProcessBuilder(ddjvuPath, "--help")
+                    .redirectErrorStream(true)
+                    .start();
+            boolean finished = process.waitFor(5, TimeUnit.SECONDS);
+            if (!finished) {
+                process.destroyForcibly();
+                return false;
+            }
+            String output;
+            try (var in = process.getInputStream()) {
+                output = new String(in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
+            }
+            return output.toLowerCase(Locale.ROOT).contains("usage") || process.exitValue() == 0;
         } catch (Exception e) {
             log.warn("ddjvu 健康检查失败: {}", e.getMessage());
             return false;
