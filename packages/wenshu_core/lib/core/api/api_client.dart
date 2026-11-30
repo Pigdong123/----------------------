@@ -30,7 +30,12 @@ class ApiClient {
     final runtime = runtimeApiBaseUrl();
     if (runtime != null && runtime.isNotEmpty) return runtime;
     if (kIsWeb) {
-      // 部署时与前端同源，由 nginx 反向代理 /api/ 到后端，无需 CORS
+      final origin = Uri.base;
+      // 本地开发（flutter run / vite 起的页面）没有反向代理，直连后端 8080；
+      // 正式部署同源由 nginx 反代 /api/，避免 CORS
+      if (origin.host == 'localhost' || origin.host == '127.0.0.1') {
+        return 'http://${origin.host}:8080/api';
+      }
       return '/api';
     }
     if (defaultTargetPlatform == TargetPlatform.android) {
