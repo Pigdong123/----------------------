@@ -1,0 +1,22 @@
+﻿P2 人工验收整改质量门（2026-12-01，代码 head 12416cf）
+- packages/wenshu_core flutter analyze：0 issues
+- packages/wenshu_core flutter test：27/27 All tests passed
+- web flutter analyze：0 issues
+- web flutter build web --release：成功
+- android flutter analyze：0 issues
+- windows flutter analyze：0 issues
+- CI run 46533939204：8/8 success，head 12416cf（flutter test、web/core/windows/android analyze、APK/web/Windows build）
+- 5173 preview：HTTP 200
+- 平滑展开：AnimatedSize 320ms + AnimatedSwitcher 220ms + FormatFadeIn；帧 p2-fix-expand-transition-0/1/2-1440.png；首屏折叠、滚动阈值、卡片动画保留
+- 收回：离开 tab / 从推入页返回均折叠并 reset scroll；截图 p2-fix-return-collapsed-1440.png、p2-fix-push-return-collapsed-1440.png；widget 测试覆盖
+- 导航：修复前 800/760/700 底栏已真实复现（p2-nav-before-*）；修复后 800/760 rail、700/600/400 bar；环境信息弹窗见 p2-fix-env-800/600.png
+- 深链接：直接 http://localhost:5173/#/tasks（无 probe）→ ?tab=tasks；刷新仍任务页（p2-fix-deeplink-clean.txt）
+- 控制台：raw_events=3，error_or_warning=0（p2-fix-console-raw.txt / p2-fix-console-summary.txt）
+- 未验证：P2 人工验收尚未通过；未 merge、未打 stage-p2-accepted；B 的 P4/P5 未合并；docs-only head 不触发 Flutter CI。
+
+## 2026-12-01 追加：格式卡箭头图标
+- 动画首帧截图中 Unicode 箭头出现临时缺字，改为 Material arrow_forward 图标，保留 Semantics 文本。
+- 最终代码 head：651f4bcc54ec2ff59d9ea36a236a770c9c624b26。
+- 最终 CI：46535906347，8/8 success（head 651f4bc）。
+- 已重新抓取 `p2-fix-expand-transition-*`、`p2-fix-formats-900/600/400`、`p2-fix-console-*`；core 27/27。
+- 仍未 merge、未创建 stage-p2-accepted；等待人工验收。

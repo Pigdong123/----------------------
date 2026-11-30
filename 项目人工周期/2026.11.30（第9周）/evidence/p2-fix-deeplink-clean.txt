@@ -1,0 +1,8 @@
+﻿tool: Chrome headless new, CDP, port 9342
+input: http://localhost:5173/#/tasks (no probe query)
+http_root: 200
+after_first_load_href: http://localhost:5173/?tab=tasks
+after_first_load_hash: ''
+query_input_href: http://localhost:5173/?tab=tasks
+after_refresh_href: http://localhost:5173/?tab=tasks
+screenshots: p2-fix-deeplink-clean.png, p2-fix-deeplink-clean-refresh.png, p2-fix-deeplink-query.png

@@ -1,0 +1,5 @@
+﻿captured_at=2026-12-01T07:18:33+08:00
+url=http://localhost:5173/
+status=200
+content_length=2448
+
