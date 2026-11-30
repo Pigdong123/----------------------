@@ -1,0 +1,383 @@
+import '../core/utils/json_utils.dart';
+
+class User {
+  final int id;
+  final String username;
+  final String role;
+  final String? token;
+
+  const User({
+    required this.id,
+    required this.username,
+    required this.role,
+    this.token,
+  });
+
+  factory User.fromJson(Map<String, dynamic> json) => User(
+    id: asInt(json['id']),
+    username: asString(json['username']),
+    role: asString(json['role']),
+    token: json['token'] == null ? null : asString(json['token']),
+  );
+
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'username': username,
+    'role': role,
+  };
+
+  bool get isAdmin => role == 'SYS_ADMIN' || role == 'COURSE_ADMIN';
+  bool get isOps => role == 'OPS' || role == 'SYS_ADMIN';
+}
+
+class LoginResponse {
+  final String token;
+  final User user;
+
+  const LoginResponse({required this.token, required this.user});
+
+  factory LoginResponse.fromJson(Map<String, dynamic> json) => LoginResponse(
+    token: asString(json['token']),
+    user: User.fromJson(asMap(json['user'])),
+  );
+}
+
+class PageData<T> {
+  final int total;
+  final int pageNum;
+  final int pageSize;
+  final List<T> records;
+
+  const PageData({
+    required this.total,
+    required this.pageNum,
+    required this.pageSize,
+    required this.records,
+  });
+
+  factory PageData.fromJson(
+    Map<String, dynamic> json,
+    T Function(Map<String, dynamic>) itemFromJson,
+  ) {
+    final records = asList(json['records'])
+        .map((item) => itemFromJson(asMap(item)))
+        .toList();
+    return PageData(
+      total: asInt(json['total']),
+      pageNum: asInt(json['pageNum']),
+      pageSize: asInt(json['pageSize']),
+      records: records,
+    );
+  }
+
+  bool get isEmpty => records.isEmpty;
+}
+
+class FileRecord {
+  final int id;
+  final int userId;
+  final String originalName;
+  final String ext;
+  final String mime;
+  final int size;
+  final String status;
+  final String? expireAt;
+  final String? createdAt;
+
+  const FileRecord({
+    required this.id,
+    required this.userId,
+    required this.originalName,
+    required this.ext,
+    required this.mime,
+    required this.size,
+    required this.status,
+    this.expireAt,
+    this.createdAt,
+  });
+
+  factory FileRecord.fromJson(Map<String, dynamic> json) => FileRecord(
+    id: asInt(json['id']),
+    userId: asInt(json['userId']),
+    originalName: asString(json['originalName']),
+    ext: asString(json['ext']),
+    mime: asString(json['mime']),
+    size: asInt(json['size']),
+    status: asString(json['status']),
+    expireAt: json['expireAt'] == null ? null : asString(json['expireAt']),
+    createdAt: json['createdAt'] == null ? null : asString(json['createdAt']),
+  );
+}
+
+class UploadResponse {
+  final int fileId;
+  final String originalName;
+  final String ext;
+  final int size;
+  final List<String> recommendedFormats;
+  final int remainingQuota;
+
+  const UploadResponse({
+    required this.fileId,
+    required this.originalName,
+    required this.ext,
+    required this.size,
+    required this.recommendedFormats,
+    required this.remainingQuota,
+  });
+
+  factory UploadResponse.fromJson(Map<String, dynamic> json) => UploadResponse(
+    fileId: asInt(json['fileId']),
+    originalName: asString(json['originalName']),
+    ext: asString(json['ext']),
+    size: asInt(json['size']),
+    recommendedFormats: asList(json['recommendedFormats'])
+        .map((item) => item.toString())
+        .toList(),
+    remainingQuota: asInt(json['remainingQuota']),
+  );
+}
+
+class ConvertTask {
+  final int id;
+  final int sourceFileId;
+  final String sourceFileName;
+  final String targetFormat;
+  final dynamic params;
+  final String status;
+  final String statusDesc;
+  final int priority;
+  final String? errorMsg;
+  final int retryCount;
+  final String? createdAt;
+  final String? finishedAt;
+  final String? downloadToken;
+  final String? diagnosis;
+
+  const ConvertTask({
+    required this.id,
+    required this.sourceFileId,
+    required this.sourceFileName,
+    required this.targetFormat,
+    required this.params,
+    required this.status,
+    required this.statusDesc,
+    required this.priority,
+    required this.retryCount,
+    this.errorMsg,
+    this.createdAt,
+    this.finishedAt,
+    this.downloadToken,
+    this.diagnosis,
+  });
+
+  factory ConvertTask.fromJson(Map<String, dynamic> json) => ConvertTask(
+    id: asInt(json['id']),
+    sourceFileId: asInt(json['sourceFileId']),
+    sourceFileName: asString(json['sourceFileName']),
+    targetFormat: asString(json['targetFormat']),
+    params: json['params'],
+    status: asString(json['status']),
+    statusDesc: asString(json['statusDesc']),
+    priority: asInt(json['priority']),
+    errorMsg: json['errorMsg'] == null ? null : asString(json['errorMsg']),
+    retryCount: asInt(json['retryCount']),
+    createdAt: json['createdAt'] == null ? null : asString(json['createdAt']),
+    finishedAt: json['finishedAt'] == null ? null : asString(json['finishedAt']),
+    downloadToken:
+        json['downloadToken'] == null ? null : asString(json['downloadToken']),
+    diagnosis: json['diagnosis'] == null ? null : asString(json['diagnosis']),
+  );
+
+  bool get isTerminal => const [
+    'SUCCESS',
+    'FAILED',
+    'DOWNLOADED',
+    'EXPIRED',
+    'DELETED',
+    'CANCELLED',
+    'VALIDATION_FAILED',
+  ].contains(status);
+
+  bool get canDownload => status == 'SUCCESS' || status == 'DOWNLOADED';
+}
+
+class FormatTemplate {
+  final int id;
+  final String sourceExt;
+  final String targetExt;
+  final String engine;
+  final dynamic paramsSchema;
+  final int enabled;
+  final String? createdAt;
+
+  const FormatTemplate({
+    required this.id,
+    required this.sourceExt,
+    required this.targetExt,
+    required this.engine,
+    required this.paramsSchema,
+    required this.enabled,
+    this.createdAt,
+  });
+
+  factory FormatTemplate.fromJson(Map<String, dynamic> json) => FormatTemplate(
+    id: asInt(json['id']),
+    sourceExt: asString(json['sourceExt']),
+    targetExt: asString(json['targetExt']),
+    engine: asString(json['engine']),
+    paramsSchema: json['paramsSchema'],
+    enabled: asInt(json['enabled']),
+    createdAt: json['createdAt'] == null ? null : asString(json['createdAt']),
+  );
+
+  bool get enabledBool => enabled == 1;
+}
+
+class Feedback {
+  final int id;
+  final int taskId;
+  final int userId;
+  final int rating;
+  final String comment;
+  final String? createdAt;
+
+  const Feedback({
+    required this.id,
+    required this.taskId,
+    required this.userId,
+    required this.rating,
+    required this.comment,
+    this.createdAt,
+  });
+
+  factory Feedback.fromJson(Map<String, dynamic> json) => Feedback(
+    id: asInt(json['id']),
+    taskId: asInt(json['taskId']),
+    userId: asInt(json['userId']),
+    rating: asInt(json['rating']),
+    comment: asString(json['comment']),
+    createdAt: json['createdAt'] == null ? null : asString(json['createdAt']),
+  );
+}
+
+class AppNotification {
+  final int id;
+  final int userId;
+  final int? taskId;
+  final String type;
+  final String content;
+  final int readFlag;
+  final String? createdAt;
+
+  const AppNotification({
+    required this.id,
+    required this.userId,
+    required this.type,
+    required this.content,
+    required this.readFlag,
+    this.taskId,
+    this.createdAt,
+  });
+
+  factory AppNotification.fromJson(Map<String, dynamic> json) =>
+      AppNotification(
+        id: asInt(json['id']),
+        userId: asInt(json['userId']),
+        taskId: json['taskId'] == null ? null : asInt(json['taskId']),
+        type: asString(json['type']),
+        content: asString(json['content']),
+        readFlag: asInt(json['readFlag']),
+        createdAt: json['createdAt'] == null
+            ? null
+            : asString(json['createdAt']),
+      );
+
+  bool get isRead => readFlag == 1;
+}
+
+class RecommendResponse {
+  final int fileId;
+  final String sourceExt;
+  final List<String> recommendedFormats;
+  final String reason;
+  final String provider;
+
+  const RecommendResponse({
+    required this.fileId,
+    required this.sourceExt,
+    required this.recommendedFormats,
+    required this.reason,
+    required this.provider,
+  });
+
+  factory RecommendResponse.fromJson(Map<String, dynamic> json) =>
+      RecommendResponse(
+        fileId: asInt(json['fileId']),
+        sourceExt: asString(json['sourceExt']),
+        recommendedFormats: asList(json['recommendedFormats'])
+            .map((item) => item.toString())
+            .toList(),
+        reason: asString(json['reason']),
+        provider: asString(json['provider']),
+      );
+}
+
+class UserAdmin {
+  final int id;
+  final String username;
+  final String role;
+  final int quota;
+  final int enabled;
+  final String? createdAt;
+
+  const UserAdmin({
+    required this.id,
+    required this.username,
+    required this.role,
+    required this.quota,
+    required this.enabled,
+    this.createdAt,
+  });
+
+  factory UserAdmin.fromJson(Map<String, dynamic> json) => UserAdmin(
+    id: asInt(json['id']),
+    username: asString(json['username']),
+    role: asString(json['role']),
+    quota: asInt(json['quota']),
+    enabled: asInt(json['enabled']),
+    createdAt: json['createdAt'] == null ? null : asString(json['createdAt']),
+  );
+
+  bool get enabledBool => enabled == 1;
+}
+
+class AuditLogEntry {
+  final int id;
+  final int? userId;
+  final String action;
+  final String target;
+  final String ip;
+  final String detail;
+  final String? createdAt;
+
+  const AuditLogEntry({
+    required this.id,
+    required this.action,
+    required this.target,
+    required this.ip,
+    required this.detail,
+    this.userId,
+    this.createdAt,
+  });
+
+  factory AuditLogEntry.fromJson(Map<String, dynamic> json) => AuditLogEntry(
+    id: asInt(json['id']),
+    userId: json['userId'] == null ? null : asInt(json['userId']),
+    action: asString(json['action']),
+    target: asString(json['target']),
+    ip: asString(json['ip']),
+    detail: asString(json['detail']),
+    createdAt: json['createdAt'] == null ? null : asString(json['createdAt']),
+  );
+}

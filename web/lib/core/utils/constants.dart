@@ -1,0 +1,123 @@
+import 'package:material_ui/material_ui.dart';
+
+const String appName = '文枢';
+const String appVersion = '1.0.0';
+const int maxUploadBytes = 200 * 1024 * 1024;
+
+const List<String> allowedExtensions = [
+  'doc',
+  'docx',
+  'ppt',
+  'pptx',
+  'flac',
+  'wav',
+  'm4a',
+  'png',
+  'jpg',
+  'jpeg',
+];
+
+const Map<String, String> roleLabels = {
+  'STUDENT': '学生',
+  'TEACHER': '教师/助教',
+  'COURSE_ADMIN': '课程管理员/教务',
+  'OPS': '系统运维',
+  'SYS_ADMIN': '系统管理员',
+};
+
+const Map<String, String> taskStatusLabels = {
+  'PENDING_VALIDATE': '待校验',
+  'VALIDATION_FAILED': '校验失败',
+  'QUEUED': '排队中',
+  'CONVERTING': '转换中',
+  'QC': '质检中',
+  'SUCCESS': '成功',
+  'FAILED': '失败',
+  'RETRYABLE': '可重试',
+  'DOWNLOADED': '已下载',
+  'EXPIRED': '已过期',
+  'DELETED': '已删除',
+  'CANCELLED': '已取消',
+};
+
+const Map<String, Color> taskStatusColors = {
+  'PENDING_VALIDATE': Color(0xFF9E9E9E),
+  'VALIDATION_FAILED': Color(0xFFE53935),
+  'QUEUED': Color(0xFFFB8C00),
+  'CONVERTING': Color(0xFF1E88E5),
+  'QC': Color(0xFF5E35B1),
+  'SUCCESS': Color(0xFF43A047),
+  'FAILED': Color(0xFFE53935),
+  'RETRYABLE': Color(0xFFF9A825),
+  'DOWNLOADED': Color(0xFF00897B),
+  'EXPIRED': Color(0xFF757575),
+  'DELETED': Color(0xFF757575),
+  'CANCELLED': Color(0xFF757575),
+};
+
+const Map<String, String> notificationTypeLabels = {
+  'TASK_SUCCESS': '转换成功',
+  'TASK_FAILED': '转换失败',
+  'TASK_DOWNLOADED': '文件已下载',
+  'SYSTEM': '系统通知',
+};
+
+const Map<String, List<String>> targetFormatsByExt = {
+  'doc': ['pdf'],
+  'docx': ['pdf'],
+  'ppt': ['pdf'],
+  'pptx': ['pdf'],
+  'flac': ['mp3'],
+  'wav': ['mp3'],
+  'm4a': ['mp3'],
+  'png': ['webp'],
+  'jpg': ['webp'],
+  'jpeg': ['webp'],
+};
+
+Map<String, Map<String, dynamic>> paramSchemaFor(String? target) {
+  switch (target) {
+    case 'mp3':
+      return {
+        'bitrate': {
+          'type': 'enum',
+          'default': '192k',
+          'enum': ['128k', '192k', '256k', '320k'],
+          'label': '码率',
+        },
+      };
+    case 'webp':
+      return {
+        'quality': {
+          'type': 'integer',
+          'default': 80,
+          'min': 10,
+          'max': 100,
+          'label': '图片质量',
+        },
+      };
+    case 'pdf':
+      return {
+        'clarity': {
+          'type': 'enum',
+          'default': 'standard',
+          'enum': ['low', 'standard', 'high'],
+          'label': '清晰度',
+        },
+      };
+    default:
+      return {};
+  }
+}
+
+Map<String, dynamic> defaultParamsFor(String? target) {
+  final schema = paramSchemaFor(target);
+  return schema.map((key, value) => MapEntry(key, value['default']));
+}
+
+String extOf(String? name) {
+  if (name == null) return '';
+  final index = name.lastIndexOf('.');
+  if (index < 0 || index == name.length - 1) return '';
+  return name.substring(index + 1).toLowerCase();
+}
