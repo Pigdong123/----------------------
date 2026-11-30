@@ -1,0 +1,29 @@
+P4 CI evidence
+Run: 46528154071
+Workflow: Flutter clients CI
+Branch: iter/b-p4-offline-tools
+Head: 62802827012105f28ed5a3caf0b13fbae26ec7a7
+Created: 2026-11-30T22:32:46Z
+Completed: 2026-12-01T06:38:10+08:00 (poll observed)
+Conclusion: success
+URL: https://github.com/Pigdong123/----------------------/actions/runs/46528154071
+
+Jobs:
+- flutter test (wenshu_core): success
+- analyze (packages/wenshu_core): success
+- analyze (windows): success
+- analyze (web): success
+- analyze (android): success
+- build Windows: success
+- build web: success
+- build Android APK: success
+
+Key steps:
+- flutter test: success
+- flutter analyze (all 4 targets): success
+- flutter build windows --release: success
+- flutter build web --release: success
+- flutter build apk --debug: success
+
+Observation:
+- Windows release build passed in CI; local Windows build remains blocked by Developer Mode (see b-p4-windows-build.log). CI is the authoritative Windows build verification for this round.
