@@ -1,0 +1,11 @@
+﻿# P2 /api/formats 对照
+
+total=38
+formats_count=38
+grouped_categories=audio,document,image,ocr,subtitle,video
+group.audio=5
+group.document=8
+group.image=7
+group.ocr=6
+group.subtitle=8
+group.video=4
