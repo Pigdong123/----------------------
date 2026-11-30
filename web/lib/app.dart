@@ -27,8 +27,12 @@ class WenshuApp extends StatelessWidget {
             locale: const Locale('zh', 'CN'),
             supportedLocales: const [Locale('zh', 'CN'), Locale('en', 'US')],
             localizationsDelegates: const [
+              // Flutter 3.50 起 Material/Cupertino 本地化委托迁移到 material_ui / cupertino_ui，
+              // 这里暂时保留 flutter_localizations 的实现，行为不变，仅屏蔽弃用提示
+              // ignore: deprecated_member_use
               GlobalMaterialLocalizations.delegate,
               GlobalWidgetsLocalizations.delegate,
+              // ignore: deprecated_member_use
               GlobalCupertinoLocalizations.delegate,
             ],
             home: session.isLoggedIn ? const HomeShell() : const LoginScreen(),

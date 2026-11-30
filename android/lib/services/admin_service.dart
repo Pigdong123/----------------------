@@ -42,8 +42,8 @@ class AdminService {
     await _api.put(
       '/admin/users/$userId/quota',
       data: {
-        if (dailyLimit != null) 'dailyLimit': dailyLimit,
-        if (storageLimit != null) 'storageLimit': storageLimit,
+        'dailyLimit': ?dailyLimit,
+        'storageLimit': ?storageLimit,
       },
     );
   }

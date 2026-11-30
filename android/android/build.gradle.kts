@@ -1,6 +1,8 @@
 allprojects {
     repositories {
-        // 仅使用可访问的国内镜像，避免 maven.google.com 连接卡死
+        // 官方仓库优先（GitHub 海外 runner 直连），国内镜像作为回退
+        google()
+        mavenCentral()
         maven { url = uri("https://maven.aliyun.com/repository/google") }
         maven { url = uri("https://maven.aliyun.com/repository/central") }
         maven { url = uri("https://repo.huaweicloud.com/repository/maven") }

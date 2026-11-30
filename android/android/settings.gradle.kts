@@ -11,12 +11,15 @@ pluginManagement {
     includeBuild("$flutterSdkPath/packages/flutter_tools/gradle")
 
     repositories {
-        // 仅使用可访问的国内镜像，避免 maven.google.com 连接卡死
+        // 官方仓库优先（GitHub 海外 runner 直连），国内镜像作为回退
+        google()
+        mavenCentral()
+        gradlePluginPortal()
+        // 国内镜像：本地网络受限时仍可用
         maven { url = uri("https://maven.aliyun.com/repository/google") }
         maven { url = uri("https://maven.aliyun.com/repository/central") }
         maven { url = uri("https://maven.aliyun.com/repository/gradle-plugin") }
         maven { url = uri("https://repo.huaweicloud.com/repository/maven") }
-        gradlePluginPortal()
     }
 }
 

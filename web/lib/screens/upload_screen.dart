@@ -219,7 +219,8 @@ class _UploadScreenState extends State<UploadScreen> {
                 ),
                 const SizedBox(height: 12),
                 DropdownButtonFormField<String>(
-                  value: _targets.contains(_target) ? _target : null,
+                  key: ValueKey('target-${_upload?.fileId}-$_target'),
+                  initialValue: _targets.contains(_target) ? _target : null,
                   decoration: const InputDecoration(
                     labelText: '目标格式',
                     prefixIcon: Icon(Icons.swap_horiz),
@@ -319,7 +320,8 @@ class _UploadScreenState extends State<UploadScreen> {
         return Padding(
           padding: const EdgeInsets.only(bottom: 8),
           child: DropdownButtonFormField<String>(
-            value: options.contains(value) ? value : null,
+            key: ValueKey('param-$key-$_target'),
+            initialValue: options.contains(value) ? value : null,
             decoration: InputDecoration(labelText: label),
             items: options
                 .map(

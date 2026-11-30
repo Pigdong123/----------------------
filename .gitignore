@@ -33,3 +33,6 @@ application-local.yml
 ~$*.docx
 ~$*.pptx
 ~$*.xlsx
+
+# Flutter DevTools 生成的本地配置（不参与构建）
+devtools_options.yaml

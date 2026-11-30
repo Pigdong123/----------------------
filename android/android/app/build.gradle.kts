@@ -6,8 +6,8 @@ plugins {
 
 android {
     namespace = "com.campus.wenshu.wenshu"
-    // permission_handler_android 14.x 要求 compileSdk 37；Flutter 默认仍为 36
-    compileSdk = 37
+    // 统一跟随 Flutter 默认值（3.50 为 36）；permission_handler 已固定 12.x，无需 37
+    compileSdk = flutter.compileSdkVersion
     ndkVersion = flutter.ndkVersion
 
     compileOptions {

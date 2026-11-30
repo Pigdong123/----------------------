@@ -329,7 +329,7 @@ class _TemplatesTabState extends State<_TemplatesTab> {
               ),
               const SizedBox(height: 8),
               DropdownButtonFormField<String>(
-                value: engine,
+                initialValue: engine,
                 decoration: const InputDecoration(labelText: '转换引擎'),
                 items: const [
                   'FFMPEG',

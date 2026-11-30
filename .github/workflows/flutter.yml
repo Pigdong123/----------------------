@@ -29,12 +29,14 @@ jobs:
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
+          cache: true
       - run: flutter pub get
       - run: flutter analyze
       - run: flutter test
 
   build-web:
     name: build web
+    needs: analyze-and-test
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -44,6 +46,7 @@ jobs:
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
+          cache: true
       - run: flutter pub get
       - run: flutter build web --release
       - uses: actions/upload-artifact@v4
@@ -53,6 +56,7 @@ jobs:
 
   build-android:
     name: build Android APK
+    needs: analyze-and-test
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -63,11 +67,18 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-      - uses: android-actions/setup-android@v3
-      - run: sdkmanager "platforms;android-37.0" "build-tools;36.0.0" "ndk;28.2.13676358"
+          cache: gradle
+      # ubuntu-latest 自带 Android SDK，直接复用并接受 license，避免 setup-android 的目录/权限冲突
+      - name: Accept Android licenses and install SDK components
+        run: |
+          SDKMANAGER="${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager"
+          if [ ! -x "$SDKMANAGER" ]; then SDKMANAGER="$(command -v sdkmanager)"; fi
+          yes | "$SDKMANAGER" --licenses > /dev/null 2>&1 || true
+          "$SDKMANAGER" "platforms;android-36" "build-tools;36.0.0"
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
+          cache: true
       - run: flutter pub get
       - run: flutter build apk --debug
       - uses: actions/upload-artifact@v4
@@ -77,6 +88,7 @@ jobs:
 
   build-windows:
     name: build Windows
+    needs: analyze-and-test
     runs-on: windows-latest
     defaults:
       run:
@@ -86,6 +98,7 @@ jobs:
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
+          cache: true
       - run: flutter pub get
       - run: flutter build windows --release
       - uses: actions/upload-artifact@v4

@@ -156,7 +156,7 @@ class _LoginScreenState extends State<LoginScreen> {
                           if (_registerMode) ...[
                             const SizedBox(height: 12),
                             DropdownButtonFormField<String>(
-                              value: _role,
+                              initialValue: _role,
                               decoration: const InputDecoration(
                                 labelText: '角色',
                                 prefixIcon: Icon(Icons.badge_outlined),
