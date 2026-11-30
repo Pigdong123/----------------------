@@ -125,10 +125,10 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
 
     return Scaffold(
       appBar: AppBar(
-        leadingWidth: _index == 0 ? 0 : 92,
-        leading: _index == 0
-            ? null
-            : const HomeEntryButton(compact: true),
+        leadingWidth: homeEntryVisible(_index) ? 92 : 0,
+        leading: homeEntryVisible(_index)
+            ? const HomeEntryButton(compact: true)
+            : null,
         title: Text(_index == 0 ? '$appName · ${_titles[_index]}' : _titles[_index]),
         actions: [
           IconButton(

@@ -7,6 +7,8 @@ String homeRouteFragment() => route.homeRouteFragment();
 
 void persistHomeRoute(int index) => route.persistHomeRoute(index);
 
+bool homeEntryVisible(int tabIndex) => tabIndex != 0;
+
 int _tabForName(String name) {
   switch (name.toLowerCase()) {
     case 'tasks':
