@@ -5,6 +5,7 @@ import 'package:open_filex/open_filex.dart';
 
 import '../core/offline/image_engine.dart';
 import '../core/offline/offline_converter.dart';
+import '../core/offline/offline_tool.dart';
 import '../core/utils/constants.dart';
 import '../core/widgets/common_widgets.dart';
 import '../core/widgets/home_app_bar.dart';
@@ -20,10 +21,10 @@ class OfflineScreen extends StatefulWidget {
 
 class _OfflineScreenState extends State<OfflineScreen> {
   final _converter = OfflineConverter();
-  static const _avSources = {
-    'flac', 'wav', 'm4a', 'mp3', 'ogg', 'mov', 'mkv', 'avi', 'mp4', 'm4s', 'hevc',
-  };
 
+  late OfflinePlatform _platform;
+  late OfflineToolCatalog _catalog;
+  bool _detecting = false;
   bool _ffmpegReady = false;
   bool _busy = false;
   String? _fileName;
@@ -35,12 +36,42 @@ class _OfflineScreenState extends State<OfflineScreen> {
   @override
   void initState() {
     super.initState();
-    _detectFfmpeg();
+    _platform = OfflineToolCatalog.detectPlatform();
+    _catalog = OfflineToolCatalog.resolve(platform: _platform);
+    _detecting = _platform.isDesktop;
+    if (_platform.isDesktop) {
+      _detectFfmpeg();
+    }
   }
 
   Future<void> _detectFfmpeg() async {
-    final ready = await _converter.ffmpegAvailable;
-    if (mounted) setState(() => _ffmpegReady = ready);
+    final path = _platform.isDesktop ? await _converter.resolveFfmpeg() : null;
+    if (!mounted) return;
+    setState(() {
+      _ffmpegReady = path != null;
+      _catalog = OfflineToolCatalog.resolve(
+        platform: _platform,
+        ffmpegPath: path,
+      );
+      _detecting = false;
+    });
+  }
+
+  Future<void> _refreshCapabilities() async {
+    if (_detecting) return;
+    setState(() => _detecting = true);
+    final platform = OfflineToolCatalog.detectPlatform();
+    final path = platform.isDesktop ? await _converter.resolveFfmpeg() : null;
+    if (!mounted) return;
+    setState(() {
+      _platform = platform;
+      _ffmpegReady = path != null;
+      _catalog = OfflineToolCatalog.resolve(
+        platform: platform,
+        ffmpegPath: path,
+      );
+      _detecting = false;
+    });
   }
 
   List<String> get _targets {
@@ -48,7 +79,7 @@ class _OfflineScreenState extends State<OfflineScreen> {
     if (ImageOfflineEngine.supportedSources.contains(ext)) {
       return ImageOfflineEngine.supportedTargets.toList()..sort();
     }
-    if (_ffmpegReady && _avSources.contains(ext)) {
+    if (_ffmpegReady && OfflineConverter.ffmpegSources.contains(ext)) {
       return OfflineConverter.ffmpegTargets.toList()..sort();
     }
     return const [];
@@ -68,7 +99,7 @@ class _OfflineScreenState extends State<OfflineScreen> {
       type: FileType.custom,
       allowedExtensions: [
         ...ImageOfflineEngine.supportedSources,
-        ..._avSources,
+        ...OfflineConverter.ffmpegSources,
       ],
     );
     if (file == null || file.path == null) return;
@@ -90,7 +121,10 @@ class _OfflineScreenState extends State<OfflineScreen> {
       _output = null;
     });
     try {
-      final result = await _converter.convert(sourcePath: path, targetExt: target);
+      final result = await _converter.convert(
+        sourcePath: path,
+        targetExt: target,
+      );
       if (!mounted) return;
       setState(() => _output = result.outputPath);
       showSnack(context, '离线转换完成');
@@ -105,43 +139,102 @@ class _OfflineScreenState extends State<OfflineScreen> {
     }
   }
 
+  String get _conversionHint {
+    if (kIsWeb) {
+      return 'Web 端离线页仅展示工具能力，不提供本地文件选择；请使用“上传转换”。';
+    }
+    if (_platform == OfflinePlatform.android) {
+      return '图片转换纯本地完成，无需联网；Android 未内置 ffmpeg，音视频请使用“上传转换”。';
+    }
+    if (_platform == OfflinePlatform.windows) {
+      return _ffmpegReady
+          ? '图片转换纯本地完成；已检测到 ffmpeg，音视频也可离线转换。'
+          : '图片转换纯本地完成；音视频需本机可用的 ffmpeg，安装后可重新检测。';
+    }
+    return '图片转换纯本地完成，无需联网；音视频依赖本机 ffmpeg。';
+  }
+
+  Widget _toolCatalogSection(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    return SectionCard(
+      title: '可用离线工具',
+      actions: [
+        if (_detecting)
+          Padding(
+            padding: const EdgeInsets.only(top: 2),
+            child: SizedBox(
+              width: 18,
+              height: 18,
+              child: CircularProgressIndicator(
+                strokeWidth: 2,
+                color: scheme.primary,
+              ),
+            ),
+          )
+        else
+          TextButton.icon(
+            onPressed: _refreshCapabilities,
+            icon: const Icon(Icons.refresh, size: 18),
+            label: const Text('重新检测'),
+          ),
+      ],
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            '状态口径：可用 / 需下载 / 不可用；仅展示离线引擎真实支持的能力，'
+            '需下载项会给出安装路径，本页不提供在线下载按钮。',
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: scheme.onSurfaceVariant,
+            ),
+          ),
+          const SizedBox(height: 12),
+          for (var i = 0; i < _catalog.tools.length; i++) ...[
+            if (i > 0) const SizedBox(height: 10),
+            _OfflineToolCard(
+              tool: _catalog.tools[i],
+              detecting:
+                  _detecting &&
+                  _catalog.tools[i].id == OfflineToolCatalog.ffmpegToolId,
+            ),
+          ],
+          const SizedBox(height: 12),
+          Text(
+            '平台差异：Web 仅服务端转换；Android 图片可离线、音视频需联网；'
+            'Windows 图片可离线、音视频需本机 ffmpeg。',
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: scheme.onSurfaceVariant,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final targets = _targets;
     final content = ListView(
       padding: const EdgeInsets.all(16),
       children: [
+        _toolCatalogSection(context),
         SectionCard(
           title: '离线转换',
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Text(
-                '图片转换纯本地完成，无需联网；音视频转换需 Windows 整合包内置 ffmpeg。',
+                _conversionHint,
                 style: Theme.of(context).textTheme.bodySmall,
-              ),
-              const SizedBox(height: 8),
-              Wrap(
-                spacing: 8,
-                children: [
-                  const Chip(
-                    avatar: Icon(Icons.image_outlined, size: 18),
-                    label: Text('图片离线：可用'),
-                  ),
-                  Chip(
-                    avatar: Icon(
-                      _ffmpegReady ? Icons.audiotrack_outlined : Icons.cloud_off_outlined,
-                      size: 18,
-                    ),
-                    label: Text(_ffmpegReady ? '音视频离线：可用' : '音视频离线：需 ffmpeg'),
-                  ),
-                ],
               ),
               const SizedBox(height: 12),
               OutlinedButton.icon(
-                onPressed: _busy ? null : _pick,
-                icon: const Icon(Icons.folder_open),
-                label: Text(_fileName ?? '选择文件'),
+                onPressed: _busy || kIsWeb ? null : _pick,
+                icon: Icon(
+                  kIsWeb ? Icons.desktop_access_disabled : Icons.folder_open,
+                ),
+                label: Text(kIsWeb ? 'Web 端不可选择文件' : (_fileName ?? '选择文件')),
               ),
             ],
           ),
@@ -155,7 +248,9 @@ class _OfflineScreenState extends State<OfflineScreen> {
                 if (targets.isEmpty)
                   Text(
                     '该格式暂不支持离线转换，请联网使用“上传转换”。',
-                    style: TextStyle(color: Theme.of(context).colorScheme.error),
+                    style: TextStyle(
+                      color: Theme.of(context).colorScheme.error,
+                    ),
                   )
                 else
                   DropdownButtonFormField<String>(
@@ -163,7 +258,12 @@ class _OfflineScreenState extends State<OfflineScreen> {
                     initialValue: targets.contains(_target) ? _target : null,
                     decoration: const InputDecoration(labelText: '目标格式'),
                     items: targets
-                        .map((f) => DropdownMenuItem(value: f, child: Text(f.toUpperCase())))
+                        .map(
+                          (f) => DropdownMenuItem(
+                            value: f,
+                            child: Text(f.toUpperCase()),
+                          ),
+                        )
                         .toList(),
                     onChanged: (value) => setState(() => _target = value),
                   ),
@@ -190,7 +290,9 @@ class _OfflineScreenState extends State<OfflineScreen> {
               padding: const EdgeInsets.all(12),
               child: Text(
                 _error!,
-                style: TextStyle(color: Theme.of(context).colorScheme.onErrorContainer),
+                style: TextStyle(
+                  color: Theme.of(context).colorScheme.onErrorContainer,
+                ),
               ),
             ),
           ),
@@ -218,5 +320,136 @@ class _OfflineScreenState extends State<OfflineScreen> {
             body: content,
           )
         : content;
+  }
+}
+
+class _OfflineToolCard extends StatelessWidget {
+  final OfflineTool tool;
+  final bool detecting;
+
+  const _OfflineToolCard({required this.tool, required this.detecting});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: scheme.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: scheme.outlineVariant),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(
+                tool.id == OfflineToolCatalog.imageToolId
+                    ? Icons.image_outlined
+                    : Icons.movie_outlined,
+                size: 22,
+                color: scheme.primary,
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      tool.name,
+                      style: theme.textTheme.titleSmall?.copyWith(
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      '平台：${tool.platformLabel}',
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: scheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              _ToolStatusBadge(status: tool.status, detecting: detecting),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Text(tool.description, style: theme.textTheme.bodySmall),
+          const SizedBox(height: 6),
+          Text(
+            '源格式：${tool.sourceFormatLabel}',
+            style: theme.textTheme.bodySmall,
+          ),
+          const SizedBox(height: 2),
+          Text(
+            '目标格式：${tool.targetFormatLabel}',
+            style: theme.textTheme.bodySmall,
+          ),
+          const SizedBox(height: 6),
+          Text(
+            tool.statusDetail,
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: scheme.onSurfaceVariant,
+            ),
+          ),
+          if (tool.setupHint != null) ...[
+            const SizedBox(height: 8),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(8),
+              decoration: BoxDecoration(
+                color: scheme.surfaceContainerHighest,
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: SelectableText(
+                tool.setupHint!,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: scheme.onSurfaceVariant,
+                ),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _ToolStatusBadge extends StatelessWidget {
+  final OfflineToolStatus status;
+  final bool detecting;
+
+  const _ToolStatusBadge({required this.status, required this.detecting});
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final color = detecting
+        ? scheme.primary
+        : switch (status) {
+            OfflineToolStatus.available => const Color(0xFF2E7D32),
+            OfflineToolStatus.needsDownload => const Color(0xFFEF6C00),
+            OfflineToolStatus.unavailable => const Color(0xFF757575),
+          };
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Text(
+        detecting ? '检测中…' : status.label,
+        style: TextStyle(
+          color: color,
+          fontSize: 12,
+          fontWeight: FontWeight.w600,
+        ),
+      ),
+    );
   }
 }

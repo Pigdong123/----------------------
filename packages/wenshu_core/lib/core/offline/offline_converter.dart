@@ -26,8 +26,30 @@ class OfflineUnsupportedException implements Exception {
 class OfflineConverter {
   final ImageOfflineEngine imageEngine = ImageOfflineEngine();
 
+  static const Set<String> ffmpegSources = {
+    'flac',
+    'wav',
+    'm4a',
+    'mp3',
+    'ogg',
+    'mov',
+    'mkv',
+    'avi',
+    'mp4',
+    'm4s',
+    'hevc',
+  };
+
   static const Set<String> ffmpegTargets = {
-    'mp3', 'wav', 'flac', 'ogg', 'm4a', 'mp4', 'mkv', 'avi', 'mov',
+    'mp3',
+    'wav',
+    'flac',
+    'ogg',
+    'm4a',
+    'mp4',
+    'mkv',
+    'avi',
+    'mov',
   };
 
   bool get isDesktop =>
@@ -62,7 +84,7 @@ class OfflineConverter {
     final s = sourceExt.toLowerCase();
     final t = targetExt.toLowerCase();
     if (imageEngine.canConvert(s, t)) return true;
-    return isDesktop && ffmpegTargets.contains(t);
+    return isDesktop && ffmpegSources.contains(s) && ffmpegTargets.contains(t);
   }
 
   Future<OfflineConversionResult> convert({
@@ -83,7 +105,12 @@ class OfflineConverter {
       final quality = params['quality'] is num
           ? (params['quality'] as num).toInt()
           : 80;
-      final encoded = imageEngine.convert(bytes, sourceExt, target, quality: quality);
+      final encoded = imageEngine.convert(
+        bytes,
+        sourceExt,
+        target,
+        quality: quality,
+      );
       await File(outputPath).writeAsBytes(encoded);
       return OfflineConversionResult(outputPath, target);
     }
@@ -106,7 +133,10 @@ class OfflineConverter {
     String target,
     Map<String, dynamic> params,
   ) async {
-    final process = await Process.start(ffmpeg, _ffmpegArgs(src, out, target, params));
+    final process = await Process.start(
+      ffmpeg,
+      _ffmpegArgs(src, out, target, params),
+    );
     // 持续读走输出，避免管道缓冲写满导致子进程阻塞
     final stdoutDone = process.stdout.drain<void>();
     final stderrText = process.stderr.transform(utf8.decoder).join();
@@ -134,7 +164,13 @@ class OfflineConverter {
     final base = ['-hide_banner', '-loglevel', 'error', '-i', src, '-y'];
     switch (target) {
       case 'mp3':
-        return [...base, '-vn', '-b:a', (params['bitrate'] ?? '192k').toString(), out];
+        return [
+          ...base,
+          '-vn',
+          '-b:a',
+          (params['bitrate'] ?? '192k').toString(),
+          out,
+        ];
       case 'wav':
       case 'flac':
         return [...base, '-vn', out];
