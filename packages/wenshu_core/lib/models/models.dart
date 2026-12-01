@@ -441,6 +441,67 @@ class FormatCatalog {
 }
 
 
+
+class FormatPreferences {
+  final bool jpgJpeg;
+  final bool docDocx;
+  final bool pptPptx;
+  final bool tifTiff;
+
+  const FormatPreferences({
+    this.jpgJpeg = false,
+    this.docDocx = false,
+    this.pptPptx = false,
+    this.tifTiff = false,
+  });
+
+  factory FormatPreferences.fromJson(Map<String, dynamic> json) =>
+      FormatPreferences(
+        jpgJpeg: asBool(json['jpgJpeg']),
+        docDocx: asBool(json['docDocx']),
+        pptPptx: asBool(json['pptPptx']),
+        tifTiff: asBool(json['tifTiff']),
+      );
+
+  Map<String, dynamic> toJson() => {
+        'jpgJpeg': jpgJpeg,
+        'docDocx': docDocx,
+        'pptPptx': pptPptx,
+        'tifTiff': tifTiff,
+      };
+
+  bool enabledForGroup(String key) => switch (key) {
+        'jpgJpeg' => jpgJpeg,
+        'docDocx' => docDocx,
+        'pptPptx' => pptPptx,
+        'tifTiff' => tifTiff,
+        _ => false,
+      };
+
+  FormatPreferences withGroup(String key, bool value) => FormatPreferences(
+        jpgJpeg: key == 'jpgJpeg' ? value : jpgJpeg,
+        docDocx: key == 'docDocx' ? value : docDocx,
+        pptPptx: key == 'pptPptx' ? value : pptPptx,
+        tifTiff: key == 'tifTiff' ? value : tifTiff,
+      );
+
+  static const defaults = FormatPreferences();
+}
+
+const Map<String, List<String>> formatEquivalenceGroups = {
+  'jpgJpeg': ['jpg', 'jpeg'],
+  'docDocx': ['doc', 'docx'],
+  'pptPptx': ['ppt', 'pptx'],
+  'tifTiff': ['tif', 'tiff'],
+};
+
+const Map<String, String> formatPreferenceGroupLabels = {
+  'jpgJpeg': 'jpg / jpeg',
+  'docDocx': 'doc / docx',
+  'pptPptx': 'ppt / pptx',
+  'tifTiff': 'tif / tiff',
+};
+
 class BatchItemResult {
   final String? clientItemId;
   final bool success;

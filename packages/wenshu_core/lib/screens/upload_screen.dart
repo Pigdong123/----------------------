@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../core/api/api_exception.dart';
 import '../core/state/app_route_observer.dart';
 import '../core/state/app_scope.dart';
+import '../core/state/format_preferences_controller.dart';
 import '../core/state/home_controller.dart';
 import '../core/state/pending_workspace_controller.dart';
 import '../core/utils/constants.dart';
@@ -13,6 +14,7 @@ import '../core/utils/permissions.dart';
 import '../core/web/web_file_drop.dart';
 import '../core/widgets/common_widgets.dart';
 import '../core/widgets/format_grid.dart';
+import '../core/widgets/format_preferences_dialog.dart';
 import '../models/models.dart';
 import '../services/file_service.dart';
 import '../services/format_catalog_service.dart';
@@ -83,6 +85,7 @@ class _UploadScreenState extends State<UploadScreen> with RouteAware {
   bool _suppressScrollExpand = false;
   bool _picking = false;
   bool _startingBatch = false;
+  bool _multiSelectMode = false;
 
   FormatCatalog? _catalog;
   bool _formatsLoading = true;
@@ -118,6 +121,9 @@ class _UploadScreenState extends State<UploadScreen> with RouteAware {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    FormatPreferencesController.instance.load(
+      isGuest: AppScope.maybeRead(context)?.isGuest ?? true,
+    );
     final route = ModalRoute.of(context);
     if (route is PageRoute) {
       appRouteObserver.subscribe(this, route);
@@ -157,8 +163,23 @@ class _UploadScreenState extends State<UploadScreen> with RouteAware {
     setState(() {
       _pending.clear();
       _selected.clear();
+      _multiSelectMode = false;
     });
+    PendingWorkspaceController.multiSelect.value = false;
     _syncPendingWorkspace();
+  }
+
+  void _setMultiSelect(bool value) {
+    setState(() {
+      _multiSelectMode = value;
+      if (!value) {
+        _selected.clear();
+        for (final item in _pending) {
+          item.selected = false;
+        }
+      }
+    });
+    PendingWorkspaceController.multiSelect.value = value;
   }
 
   void _collapseFormats() {
@@ -405,7 +426,6 @@ class _UploadScreenState extends State<UploadScreen> with RouteAware {
   }
 
   void _toggleSelected(_PendingFile item) {
-    if (!item.canSelect) return;
     setState(() {
       if (_selected.contains(item.id)) {
         _selected.remove(item.id);
@@ -420,7 +440,7 @@ class _UploadScreenState extends State<UploadScreen> with RouteAware {
   void _selectCategory(String category) {
     setState(() {
       for (final item in _pending) {
-        if (item.category == category && item.canSelect && item.uploaded) {
+        if (item.category == category) {
           _selected.add(item.id);
           item.selected = true;
         }
@@ -428,16 +448,71 @@ class _UploadScreenState extends State<UploadScreen> with RouteAware {
     });
   }
 
-  List<String> get _selectedTargetOptions {
-    final values = <String>{};
-    for (final item in _pending) {
-      if (_selected.contains(item.id)) values.addAll(item.targets);
+  List<_PendingFile> get _selectedItems =>
+      _pending.where((item) => _selected.contains(item.id)).toList();
+
+  List<_PendingFile> get _selectedConvertible => _selectedItems
+      .where(
+        (item) =>
+            item.status == 'uploaded' &&
+            item.fileId != null &&
+            item.targets.isNotEmpty,
+      )
+      .toList();
+
+  String? get _batchTargetBlockReason {
+    final selected = _selectedItems;
+    if (selected.isEmpty) return '请选择待命项';
+    if (selected.length != _selectedConvertible.length) {
+      return '选中项包含不可转换文件，批量目标不可用';
     }
-    final result = values.toList()..sort();
-    if (_batchTarget != null && !result.contains(_batchTarget)) {
-      _batchTarget = null;
+    final exts = _selectedConvertible.map((item) => item.ext).toSet();
+    if (exts.length > 1) {
+      final prefs = FormatPreferencesController.instance.value;
+      final sameEnabledGroup = formatEquivalenceGroups.entries.any(
+        (entry) =>
+            prefs.enabledForGroup(entry.key) &&
+            exts.every(entry.value.contains),
+      );
+      if (!sameEnabledGroup) {
+        return '源格式不同；请先在“同格式设置”启用对应等价组';
+      }
     }
-    return result;
+    if (_commonTargets.isEmpty) return '选中项没有公共目标格式';
+    return null;
+  }
+
+  List<String> get _commonTargets {
+    final selected = _selectedConvertible;
+    if (selected.isEmpty) return const [];
+    final values = selected
+        .map((item) => item.targets.toSet())
+        .reduce((a, b) => a.intersection(b));
+    return values.toList()..sort();
+  }
+
+  Future<void> _chooseBatchTarget() async {
+    final reason = _batchTargetBlockReason;
+    if (reason != null) {
+      showSnack(context, reason);
+      return;
+    }
+    final target = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => SimpleDialog(
+        title: const Text('批量目标格式'),
+        children: [
+          for (final value in _commonTargets)
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(dialogContext, value),
+              child: Text(value.toUpperCase()),
+            ),
+        ],
+      ),
+    );
+    if (target == null || !mounted) return;
+    _batchTarget = target;
+    _applyBatchTarget();
   }
 
   void _applyBatchTarget() {
@@ -446,8 +521,7 @@ class _UploadScreenState extends State<UploadScreen> with RouteAware {
     var applied = 0;
     var skipped = 0;
     setState(() {
-      for (final item in _pending) {
-        if (!_selected.contains(item.id)) continue;
+      for (final item in _selectedItems) {
         if (item.targets.contains(target)) {
           item.target = target;
           item.error = null;
@@ -459,10 +533,54 @@ class _UploadScreenState extends State<UploadScreen> with RouteAware {
       }
       _batchTarget = null;
     });
-    showSnack(
-      context,
-      '批量赋值：成功 $applied，跳过 $skipped',
+    showSnack(context, '批量赋值：成功 $applied，跳过 $skipped');
+  }
+
+  Future<void> _batchDelete() async {
+    final selected = _selectedItems;
+    if (selected.isEmpty) return;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('批量删除待命项'),
+        content: Text('确定删除 ${selected.length} 个待命项？不会删除已创建的后端任务。'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('取消'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('删除'),
+          ),
+        ],
+      ),
     );
+    if (confirmed != true || !mounted) return;
+    setState(() {
+      _pending.removeWhere((item) => _selected.contains(item.id));
+      _selected.clear();
+      if (_pending.isEmpty) _multiSelectMode = false;
+    });
+    PendingWorkspaceController.multiSelect.value = _multiSelectMode;
+    _syncPendingWorkspace();
+  }
+
+  void _toggleSelectAll() {
+    final all = _pending.isNotEmpty && _selected.length == _pending.length;
+    setState(() {
+      if (all) {
+        _selected.clear();
+        for (final item in _pending) {
+          item.selected = false;
+        }
+      } else {
+        for (final item in _pending) {
+          _selected.add(item.id);
+          item.selected = true;
+        }
+      }
+    });
   }
 
   void _removePending(_PendingFile item) {
@@ -708,7 +826,6 @@ class _UploadScreenState extends State<UploadScreen> with RouteAware {
         .where((item) => item.status == 'uploaded' && item.fileId != null)
         .toList();
     final missing = uploaded.where((item) => item.target == null).length;
-    final selectedOptions = _selectedTargetOptions;
 
     return SectionCard(
       title: '待命区',
@@ -719,6 +836,11 @@ class _UploadScreenState extends State<UploadScreen> with RouteAware {
             color: scheme.onSurfaceVariant,
           ),
         ),
+        if (_pending.isNotEmpty)
+          TextButton(
+            onPressed: () => _setMultiSelect(!_multiSelectMode),
+            child: Text(_multiSelectMode ? '退出多选' : '多选'),
+          ),
         if (_pending.isNotEmpty)
           TextButton(
             onPressed: _clearPending,
@@ -750,45 +872,6 @@ class _UploadScreenState extends State<UploadScreen> with RouteAware {
           for (final category in pendingCategoryOrder)
             if (groups[category] != null)
               _pendingGroup(context, category, groups[category]!),
-          if (_selected.isNotEmpty) ...[
-            const SizedBox(height: 8),
-            Container(
-              padding: const EdgeInsets.all(10),
-              decoration: BoxDecoration(
-                color: scheme.surfaceContainerHighest.withValues(alpha: 0.6),
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Wrap(
-                crossAxisAlignment: WrapCrossAlignment.center,
-                spacing: 8,
-                runSpacing: 6,
-                children: [
-                  Text('已选 ${_selected.length} 项'),
-                  DropdownButton<String>(
-                    value: _batchTarget,
-                    hint: const Text('批量目标格式'),
-                    items: selectedOptions
-                        .map(
-                          (value) => DropdownMenuItem(
-                            value: value,
-                            child: Text(value.toUpperCase()),
-                          ),
-                        )
-                        .toList(),
-                    onChanged: selectedOptions.isEmpty
-                        ? null
-                        : (value) => setState(() => _batchTarget = value),
-                  ),
-                  FilledButton.tonal(
-                    onPressed: selectedOptions.isEmpty || _batchTarget == null
-                        ? null
-                        : _applyBatchTarget,
-                    child: const Text('批量赋值'),
-                  ),
-                ],
-              ),
-            ),
-          ],
           const SizedBox(height: 10),
           if (missing > 0)
             Text(
@@ -814,6 +897,106 @@ class _UploadScreenState extends State<UploadScreen> with RouteAware {
           ),
         ],
       ),
+    );
+  }
+
+  Widget _multiMenu(BuildContext context) {
+    return AnimatedBuilder(
+      animation: FormatPreferencesController.instance,
+      builder: (context, _) {
+        final scheme = Theme.of(context).colorScheme;
+        final reason = _batchTargetBlockReason;
+        final allSelected =
+            _pending.isNotEmpty && _selected.length == _pending.length;
+        final foreground = scheme.onInverseSurface;
+        return Material(
+          color: scheme.inverseSurface,
+          elevation: 12,
+          child: SafeArea(
+            top: false,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(14, 8, 14, 8),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    children: [
+                      Text(
+                        '已选 ${_selected.length} 项',
+                        style: TextStyle(
+                          color: foreground,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                      const Spacer(),
+                      TextButton(
+                        onPressed: _toggleSelectAll,
+                        style: TextButton.styleFrom(foregroundColor: foreground),
+                        child: Text(allSelected ? '取消全选' : '全选'),
+                      ),
+                      IconButton(
+                        tooltip: '退出多选',
+                        onPressed: () => _setMultiSelect(false),
+                        color: foreground,
+                        icon: const Icon(Icons.close),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 4),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 6,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      FilledButton.tonalIcon(
+                        onPressed: reason == null ? _chooseBatchTarget : null,
+                        style: FilledButton.styleFrom(
+                          disabledBackgroundColor:
+                              foreground.withValues(alpha: 0.14),
+                          disabledForegroundColor:
+                              foreground.withValues(alpha: 0.75),
+                        ),
+                        icon: const Icon(Icons.checklist),
+                        label: const Text('批量目标格式'),
+                      ),
+                      FilledButton.icon(
+                        onPressed: _selected.isEmpty ? null : _batchDelete,
+                        style: FilledButton.styleFrom(
+                          backgroundColor: scheme.error,
+                          foregroundColor: scheme.onError,
+                        ),
+                        icon: const Icon(Icons.delete_outline),
+                        label: const Text('批量删除'),
+                      ),
+                      OutlinedButton.icon(
+                        onPressed: () => showFormatPreferencesDialog(context),
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: foreground,
+                          side: BorderSide(color: foreground.withValues(alpha: 0.5)),
+                        ),
+                        icon: const Icon(Icons.tune),
+                        label: const Text('同格式设置'),
+                      ),
+                    ],
+                  ),
+                  if (reason != null)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 6),
+                      child: Text(
+                        reason,
+                        style: TextStyle(
+                          color: scheme.errorContainer,
+                          fontSize: 12,
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
     );
   }
 
@@ -884,45 +1067,36 @@ class _UploadScreenState extends State<UploadScreen> with RouteAware {
     List<_PendingFile> items,
   ) {
     final label = pendingCategoryLabel(category);
+    final isInvalid = category == 'invalid';
     final group = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         for (final item in items) _pendingTile(context, item),
       ],
     );
-    if (category == 'invalid') {
-      return ExpansionTile(
-        tilePadding: EdgeInsets.zero,
-        childrenPadding: EdgeInsets.zero,
-        title: Text('$label · ${items.length}'),
-        subtitle: const Text('开始转换时忽略此分组'),
-        children: [group],
-      );
-    }
-    return Padding(
-      padding: const EdgeInsets.only(top: 8),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
+    return ExpansionTile(
+      key: ValueKey('pending-category-$category'),
+      initiallyExpanded: !isInvalid,
+      tilePadding: EdgeInsets.zero,
+      childrenPadding: EdgeInsets.zero,
+      title: Row(
         children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  '$label · ${items.length}',
-                  style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
+          Expanded(
+            child: Text(
+              '$label · ${items.length}',
+              style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                fontWeight: FontWeight.w600,
               ),
-              TextButton(
-                onPressed: () => _selectCategory(category),
-                child: const Text('全选本类'),
-              ),
-            ],
+            ),
           ),
-          group,
+          TextButton(
+            onPressed: () => _selectCategory(category),
+            child: const Text('全选本类'),
+          ),
         ],
       ),
+      subtitle: isInvalid ? const Text('开始转换时忽略此分组') : null,
+      children: [group],
     );
   }
 
@@ -932,9 +1106,9 @@ class _UploadScreenState extends State<UploadScreen> with RouteAware {
     final missing = item.needsTarget;
     return Container(
       margin: const EdgeInsets.only(bottom: 8),
-      padding: const EdgeInsets.fromLTRB(8, 8, 4, 8),
+      padding: const EdgeInsets.fromLTRB(10, 6, 4, 6),
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(18),
         border: Border.all(
           color: missing ? scheme.error : scheme.outlineVariant,
           width: missing ? 1.5 : 1,
@@ -943,12 +1117,11 @@ class _UploadScreenState extends State<UploadScreen> with RouteAware {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Checkbox(
-            value: _selected.contains(item.id),
-            onChanged: item.canSelect && item.uploaded
-                ? (_) => _toggleSelected(item)
-                : null,
-          ),
+          if (_multiSelectMode)
+            Checkbox(
+              value: _selected.contains(item.id),
+              onChanged: (_) => _toggleSelected(item),
+            ),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -1035,17 +1208,31 @@ class _UploadScreenState extends State<UploadScreen> with RouteAware {
   @override
   Widget build(BuildContext context) {
     if (_pending.isNotEmpty) {
-      return CustomScrollView(
+      final scheme = Theme.of(context).colorScheme;
+      final content = CustomScrollView(
         controller: _scrollController,
         physics: const AlwaysScrollableScrollPhysics(),
         slivers: [
           SliverPadding(
-            padding: const EdgeInsets.all(16),
+            padding: EdgeInsets.fromLTRB(16, 16, 16, _multiSelectMode ? 154 : 16),
             sliver: SliverFillRemaining(
               hasScrollBody: false,
-              child: _pendingSection(context),
+              child: Container(
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(color: scheme.primary, width: 2),
+                ),
+                child: _pendingSection(context),
+              ),
             ),
           ),
+        ],
+      );
+      if (!_multiSelectMode) return content;
+      return Stack(
+        children: [
+          content,
+          Positioned(left: 0, right: 0, bottom: 0, child: _multiMenu(context)),
         ],
       );
     }

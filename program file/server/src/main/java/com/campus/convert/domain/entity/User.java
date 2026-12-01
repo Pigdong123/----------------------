@@ -25,6 +25,8 @@ public class User implements Serializable {
 
     private Integer quota;
 
+    private String preferenceJson;
+
     private Integer enabled;
 
     private LocalDateTime createdAt;

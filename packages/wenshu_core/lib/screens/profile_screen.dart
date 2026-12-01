@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../core/state/app_scope.dart';
 import '../core/utils/constants.dart';
 import '../core/widgets/common_widgets.dart';
+import '../core/widgets/format_preferences_dialog.dart';
 import '../services/notification_service.dart';
 import 'admin_screen.dart';
 import 'ai_screen.dart';
@@ -149,6 +150,16 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 subtitle: Text(session.baseUrl),
                 trailing: const Icon(Icons.edit_outlined),
                 onTap: _editServer,
+              ),
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.tune),
+                title: const Text('同格式设置'),
+                subtitle: Text(
+                  session.isGuest ? '游客仅当前会话生效' : '保存到账号',
+                ),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => showFormatPreferencesDialog(context),
               ),
               ListTile(
                 contentPadding: EdgeInsets.zero,
