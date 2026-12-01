@@ -165,3 +165,12 @@ CREATE INDEX idx_convert_task_batch ON convert_task(batch_id);
 5. 满队列与 DownloadsScreen 的测试构造方式是否接受？
 
 未确认前不写 P3 代码、不改 schema、不新增依赖。
+
+## 9. 用户已确认（2026-12-01 追加）
+
+- 批次创建接口按本提案：开始转换时创建、有效文件参与、部分成功返回逐项结果、全部失败不建批次。
+- `TaskCreateRequest` 不增加公共 `batchId`；批次内部写入；`TaskResponse` 字段为 `batchId`/`batchName`。
+- 任务列表保留任务级分页，前端聚合批次/格式分组；不新增后端统计接口。
+- ZIP 流式按需生成，不持久化、不设额外过期；权限/归属、只含成功、跳过失败/过期、重名加序号、中文 UTF-8、游客 200MB/登录 500MB。
+- 7z 只评估，不新增依赖；未来引入需用户单独批准。
+- 本提案未执行的实现项仍为未验证。
