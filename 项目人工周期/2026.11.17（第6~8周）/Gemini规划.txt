@@ -1,0 +1,122 @@
+## 1. Current State Summary
+
+### Git Deployment Status
+- **Push Result**: Succeeded (`7e62325..ac96054  main -> main`). Local `main` and `origin/main` are synchronized at `ac96054` (`feat(client): 新增 Web/Android/Windows 三端 Flutter 客户端与 CI`).
+- **Payload Hygiene**: 172 files (+17,871 lines) committed—covering the three Flutter client source trees (`web/`, `android/`, `windows/`), lockfiles, documentation, and `.github/workflows/flutter.yml`. Secrets (`program file/deploy/.env`), `engine/` installers, and generated artifacts (`build/`, `.dart_tool/`, `node_modules/`, `target/`, APK/EXE) were excluded by `.gitignore`.
+- **Working Tree**: Two local DevTools config files remain untracked (`android/devtools_options.yaml`, `windows/devtools_options.yaml`).
+
+### GitHub Actions Status (`Flutter clients CI`, Run `46369952884`)
+In the provided report snapshot, `build Windows` was still in progress. A live read-only check of the GitHub Jobs API confirms `build Windows` has since finished and **succeeded** (`07:00:44Z`, artifact uploaded):
+
+| Job | Runner | Report Snapshot | Final Status | Failing Step |
+|---|---|---|---|---|
+| `build web` | `ubuntu-latest` | Success | **Success** | — |
+| `build Windows` | `windows-latest` | In progress | **Success** | — |
+| `analyze/test (web)` | `ubuntu-latest` | Failure | **Failure** | Step 5: `Run flutter analyze` |
+| `analyze/test (android)` | `ubuntu-latest` | Failure | **Failure** | Step 5: `Run flutter analyze` |
+| `analyze/test (windows)` | `ubuntu-latest` | Failure | **Failure** | Step 5: `Run flutter analyze` |
+| `build Android APK` | `ubuntu-latest` | Failure | **Failure** | Step 4: `Run android-actions/setup-android@v3` |
+
+```mermaid
+flowchart LR
+  P["Push ac96054 to main"] --> W["Flutter clients CI (#46369952884)"]
+  W --> BW["build web: PASS"]
+  W --> BWIN["build Windows: PASS (was pending)"]
+  W --> AT["analyze/test x3: FAIL at Step 5<br/>(flutter analyze exit 1 -> test skipped)"]
+  W --> BA["build Android APK: FAIL at Step 4<br/>(setup-android@v3 -> Steps 5-9 skipped)"]
+```
+
+---
+
+## 2. Root Cause Analysis (RCA)
+
+### A. `analyze/test` (`web`, `android`, `windows`) — Confirmed Code/Lint Gate Failure
+- **Direct Cause**: `.github/workflows/flutter.yml:33` runs `flutter analyze` without `--no-fatal-infos`. In Flutter, `flutter analyze` returns exit code `1` if **any** diagnostic (including `info`-level hints) is present. Because Step 5 exits non-zero, Step 6 (`flutter test`) is skipped across all three matrix jobs.
+- **Underlying Diagnostics (9 `info` items, 0 errors, 0 warnings)**:
+  1. `lib/app.dart:30,32` (2 items): `GlobalMaterialLocalizations` and `GlobalCupertinoLocalizations` imported from `flutter_localizations` are marked deprecated in Flutter 3.50 (moved to `material_ui` / `cupertino_ui`).
+  2. `lib/core/widgets/common_widgets.dart:187` and `lib/services/admin_service.dart:45-46` (3 items): `use_null_aware_elements` lint (Dart 3.8+ null-aware collection syntax).
+  3. `lib/screens/login_screen.dart:158`, `lib/screens/admin_screen.dart:331`, `lib/screens/upload_screen.dart:221,321` (4 items): `DropdownButtonFormField.value` is deprecated in favor of `initialValue`.
+- **Multiplier Effect**: Because `web/lib`, `android/lib`, and `windows/lib` are byte-identical 35-file copies, the same 9 diagnostics fail all 3 jobs identically.
+
+### B. `build Android APK` — Confirmed CI Environment Failure + Downstream Fragility
+- **Direct Failure Point**: Job metadata confirms `actions/checkout@v4` and `actions/setup-java@v4` succeeded, then Step 4 (`android-actions/setup-android@v3` at `.github/workflows/flutter.yml:66`) failed in 4 seconds (`06:56:30Z` → `06:56:34Z`), skipping `sdkmanager`, `flutter-action`, `flutter pub get`, and `flutter build apk`.
+- **Log Visibility Constraint**: The unauthenticated GitHub Actions logs API returns HTTP `403`, so the exact stderr of Step 4 requires viewing in the GitHub web UI (or via an authenticated token).
+- **Primary Suspects & Secondary Hazards**:
+  1. **Step 4 (`setup-android@v3`)**: `ubuntu-latest` already ships with the Android SDK preinstalled at `/usr/local/lib/android/sdk`. Invoking `android-actions/setup-android@v3` on top of it commonly fails on SDK directory/permission conflicts or when Google's upstream `commandlinetools` archive structure changes (e.g., the newer `android` CLI packaging observed locally).
+  2. **Downstream Step 5 (`sdkmanager`)**: Even after Step 4 is fixed, `.github/workflows/flutter.yml:67` installs `"platforms;android-37.0" "build-tools;36.0.0" "ndk;28.2.13676358"` without prior license acceptance (`yes | sdkmanager --licenses`), and `android-37.0` is a minor/bleeding-edge platform target.
+  3. **Downstream Gradle Mirror Risk**: `android/android/settings.gradle.kts` and `android/android/build.gradle.kts` currently configure China mirrors (Aliyun/Huawei) **only**, removing `google()` and `mavenCentral()`. From GitHub's US-hosted runners, China-only mirrors introduce avoidable latency and timeout risk.
+
+### C. `build Windows` — Pending in Report, Now Verified Passing
+- **Why It Was Pending**: `windows-latest` runners have higher setup overhead (Flutter SDK download, Windows plugin registration, CMake + MSVC C++ release compilation), taking ~4m 18s compared to ~1m 29s for `build web`.
+- **Final Result**: Completed with `success` (`flutter build windows --release` and artifact upload both passed). Unlike the local workstation—which was blocked by missing Visual Studio 2022 C++ tools and disabled Developer Mode symlinks—GitHub's `windows-latest` runner satisfies both prerequisites out of the box.
+
+---
+
+## 3. Technical Recommendations
+
+### A. Handling the 9 `flutter analyze` Info-Level Warnings
+**Recommendation: Fix the 9 diagnostics in code rather than suppressing them with `--no-fatal-infos`.**
+
+| Approach | Pros | Cons | Verdict |
+|---|---|---|---|
+| **Fix the 9 items in code** | Preserves strict CI quality gate; small, localized diff (~10 lines per tree); keeps codebase aligned with Dart 3.14 / Flutter 3.50 | Must be applied to all 3 copies unless `lib/` is deduplicated first; `initialValue` requires careful keying | **Recommended** |
+| **`flutter analyze --no-fatal-infos`** | 1-line workflow edit; immediate green `analyze/test` | Silently masks future deprecations and style regressions across PRs | Only as a temporary stopgap |
+
+**Concrete Code Fixes**:
+1. **`use_null_aware_elements` (3 items)**:
+   - `lib/core/widgets/common_widgets.dart:187`: replace `if (trailing != null) trailing!,` with `?trailing,`.
+   - `lib/services/admin_service.dart:45-46`: replace `if (dailyLimit != null) 'dailyLimit': dailyLimit,` and `if (storageLimit != null) 'storageLimit': storageLimit,` with `'dailyLimit': ?dailyLimit,` and `'storageLimit': ?storageLimit,`.
+2. **`DropdownButtonFormField.value` → `initialValue` (4 items)**:
+   - Replace `value:` with `initialValue:` in `login_screen.dart:158`, `admin_screen.dart:331`, and `upload_screen.dart:221,321`.
+   - **Important behavioral safeguard**: `initialValue` only seeds a `FormFieldState` on initial creation—it does not reset the field if state changes programmatically on rebuild. In `upload_screen.dart:221` (target format dropdown) and `upload_screen.dart:321` (dynamic parameter dropdown), add a `ValueKey` (e.g., `key: ValueKey('target-${_upload?.fileId}-$_target')` and `key: ValueKey('param-$key-$_target')`) so uploading a new file or switching target format resets the displayed selection cleanly.
+3. **Localization Delegates (`lib/app.dart:1-2,30-33`, 2 items)**:
+   - Use `GlobalMaterialLocalizations` from `material_ui` instead of hiding it (hide it from `flutter_localizations` instead: `import 'package:flutter_localizations/flutter_localizations.dart' hide GlobalMaterialLocalizations;`).
+   - For `GlobalCupertinoLocalizations`, either add `cupertino_ui` as a direct dependency and import its delegate, or place a narrow single-line `// ignore: deprecated_member_use` on line 32 if Cupertino localization is only kept as a fallback.
+
+### B. Resolving the Android CI Failure (`setup-android`, `compileSdk 37`, NDK 28.2)
+1. **Replace `android-actions/setup-android@v3` with the Runner's Preinstalled SDK**:
+   - `ubuntu-latest` already provides `ANDROID_HOME` (`/usr/local/lib/android/sdk`) and `sdkmanager`. Drop `uses: android-actions/setup-android@v3`, explicitly accept licenses, and invoke `"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"` directly:
+     ```yaml
+     - name: Accept Android licenses & install SDK components
+       run: |
+         SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+         yes | "$SDKMANAGER" --licenses || true
+         "$SDKMANAGER" "platforms;android-36" "build-tools;36.0.0"
+     ```
+2. **Eliminate the `compileSdk 37` Instability**:
+   - `android/android/app/build.gradle.kts:9-10` bumps `compileSdk = 37` solely because `permission_handler: ^13.0.2` (`android/pubspec.yaml:45`) pulls `permission_handler_android` 14.x, whereas Flutter 3.50's default is `compileSdk = 36`.
+   - **Preferred option**: Remove `permission_handler` (Android `file_picker` uses SAF and app-private storage requires no runtime storage permission; `POST_NOTIFICATIONS` is unused without a local notification plugin) **or** pin `permission_handler: ^12.0.1`. Then revert `compileSdk = flutter.compileSdkVersion` (36). This removes the fragile `platforms;android-37.0` requirement in CI and local builds.
+   - **If `permission_handler: ^13.0.2` must stay**: Keep `compileSdk = 37`, install `platforms;android-37.0` via the runner's `sdkmanager` after accepting licenses, and cache the Android SDK / Gradle caches.
+3. **NDK `28.2.13676358` Handling**:
+   - `ndkVersion = flutter.ndkVersion` (`28.2.13676358`) forces a ~1 GB download if not preinstalled on the runner. Either verify whether `android/android/app/build.gradle.kts` actually requires NDK (if transitive JNI plugins like `file_picker` need it, install `"ndk;28.2.13676358"` and enable Gradle/SDK caching in CI so it isn't re-downloaded every run).
+4. **Restore Official Repositories for CI**:
+   - In `android/android/settings.gradle.kts` and `android/android/build.gradle.kts`, keep `google()` and `mavenCentral()` enabled (and gate Aliyun/Huawei mirrors behind a Gradle property/env var like `System.getenv("USE_CN_MIRROR") == "true"`) so GitHub's US runners do not depend on China mirrors.
+
+### C. Managing Untracked `devtools_options.yaml` Files
+- **Recommendation: Ignore them in `.gitignore` rather than committing them.**
+- **Justification**: Both `android/devtools_options.yaml` and `windows/devtools_options.yaml` contain only the 3-line empty Dart/Flutter DevTools boilerplate (`extensions:` with no entries). They are IDE/tooling-generated user preferences, have zero effect on compilation or runtime behavior, and are missing from the current `android/.gitignore`, `web/.gitignore`, and `windows/.gitignore`. Add `devtools_options.yaml` to the root `.gitignore` (or each client's `.gitignore`) to keep `git status` permanently clean.
+
+---
+
+## 4. Prioritized Action Plan (Roadmap to Green CI)
+
+### Phase 1: Immediate Code Fixes (Local Repo Changes)
+1. **Fix the 9 analyzer diagnostics** in `lib/` (`app.dart`, `common_widgets.dart`, `admin_service.dart`, `login_screen.dart`, `admin_screen.dart`, `upload_screen.dart` with `ValueKey` guards) and sync across `web/`, `android/`, and `windows/`. Verify locally that `flutter analyze` exits `0` and `flutter test` passes.
+2. **Stabilize Android SDK requirements**: Remove `permission_handler` (or downgrade to `^12.0.1`) in `pubspec.yaml`, remove unused `web: ^1.1.2`, and revert `android/android/app/build.gradle.kts:10` to `compileSdk = flutter.compileSdkVersion` (36).
+3. **Fix Gradle repository config**: Restore `google()` and `mavenCentral()` in `android/android/settings.gradle.kts` and `android/android/build.gradle.kts` (optionally keeping China mirrors behind an opt-in environment variable for local builds).
+4. **Clean working tree hygiene**: Add `devtools_options.yaml` to `.gitignore` so untracked DevTools files do not reappear.
+
+### Phase 2: CI Environment & Workflow Configuration (`.github/workflows/flutter.yml`)
+5. **Fix `build-android` SDK setup**: Remove `android-actions/setup-android@v3`, accept licenses via the preinstalled `$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager`, and install the exact SDK/NDK versions matching Phase 1 (`platforms;android-36`, `build-tools;36.0.0`, and NDK only if required).
+6. **Pin toolchains & enable caching**:
+   - Replace floating `channel: stable` with an explicit `flutter-version: '3.50.0'` and `cache: true` on `subosito/flutter-action@v2`.
+   - Enable `cache: 'gradle'` on `actions/setup-java@v4` in `build-android`.
+7. **Enforce pipeline gating**: Add `needs: analyze-and-test` to `build-web`, `build-android`, and `build-windows` so artifact builds only run after static analysis and unit tests pass.
+
+### Phase 3: Post-Green Hardening (Follow-Up)
+8. **Deduplicate Flutter source**: Consolidate the three identical `lib/` directories into a single Flutter project or a shared `packages/wenshu_core` package so CI runs `analyze/test` once instead of 3×.
+9. **Expand CI coverage**: Add meaningful widget/service tests beyond the current 2 tests, plus backend (`mvn test`) and Vue (`npm ci && npm run build`) workflow jobs.
+
+---
+
+Because this session is currently in read-only **Ask** mode, no files or workflow definitions have been modified. Switching to a write-capable agent (such as **Code** mode) allows executing Phases 1 and 2 directly and pushing a single verification commit to turn all 6 CI jobs green.
