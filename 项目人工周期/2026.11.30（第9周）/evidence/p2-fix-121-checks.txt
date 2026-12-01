@@ -1,0 +1,12 @@
+﻿P2 121 错位格式区质量门（2026-12-01，代码 head c2ac8c4）
+- 设计线框：design/P2-121错位-线框.png；用户已确认“奇数列 0、偶数列 +12；延迟=行×60+列×20”。
+- 列数：400/600=2，700–1099=3，>=1100=4；不再出现 1 列。
+- 卡片：独立 key、独立 FormatFadeIn；延迟 (行×60+列×20)ms；无缩放抖动；滚动触发不自动滚动。
+- 动画：AnimatedSize 480ms、AnimatedSwitcher 300ms、FormatFadeIn 380ms+delay。
+- core flutter analyze：0；flutter test：30/30（新增 3 项布局/延迟测试）。
+- web/android/windows analyze：0；Web release build 成功。
+- CI 46556486232：8/8 success，head c2ac8c4。
+- 1440 进入 GIF：screenshots/p2-fix-121-enter-1440.gif（20 帧）。
+- 终态/响应式：p2-fix-121-expanded-1440.png、p2-fix-121-formats-900/600/400.png。
+- 控制台：p2-fix-121-console-raw.txt / -summary.txt，error_or_warning=0。
+- 未验证：用户尚未人工确认手感；P2 未 merge/tag；GIF 只证明帧序列，不替代真实滚动手感。
