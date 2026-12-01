@@ -189,3 +189,18 @@ CREATE INDEX idx_convert_task_batch ON convert_task(batch_id);
 - `POST /api/tasks/batches` 全部失败返回 HTTP 422，body code=422、status=ALL_FAILED、batchId=null；不创建 task_batch。
 - 部分成功仍 HTTP 200/PARTIAL。
 - 证据：`evidence/p3a-422.txt`。
+
+## 12. 用户格式偏好接口与迁移（P3-A 追加）
+
+`GET /api/auth/preferences` / `PUT /api/auth/preferences`
+
+请求/响应（四个固定组，默认 false）：
+
+```json
+{"jpgJpeg":false,"docDocx":false,"pptPptx":false,"tifTiff":false}
+```
+
+- 登录用户可读写；游客后端返回 FORBIDDEN（前端游客不调用，仅内存）。
+- 存储：`sys_user.preference_json TEXT NULL`；迁移 `schema-v7-user-preferences.sql`。
+- 保存失败：前端保留当前会话值并显示错误，不静默丢失。
+- 仅影响批量目标资格，不改变转换格式/模板。

@@ -1,0 +1,13 @@
+﻿P3-A 多选/偏好/视觉自检（2026-12-01）
+- 多选入口：待命区标题栏“多选”，平时隐藏 Checkbox；进入后显示勾选。
+- 菜单：已选数量、全选/取消全选、批量目标格式、批量删除、退出多选、同格式设置。
+- 窄屏（400/600）多选时底部 NavigationBar 隐藏，菜单覆盖底部；宽屏 900/1440 悬浮在工作区底部，不遮 rail。
+- 跨格式 jpg/jpeg 默认组关闭：批量目标按钮禁用，显示“源格式不同；请先在同格式设置启用对应等价组”；批量删除仍可用。
+- 启用 jpg/jpeg 后：批量目标可用；成功赋值后“批量赋值：成功 2，跳过 0”。
+- 批量删除二次确认；确认后仅删除待命项，不删除后端任务。
+- 类别标题可折叠；折叠后已选状态/菜单仍保留。
+- 视觉：待命区高对比外框、文件卡圆角增大、厚度减小。
+- 游客设置：内存中生效，不写后端；controller 单测覆盖。
+- 登录设置：API/DB 持久化已验证（p3a-pref-api.txt）；Profile 有“同格式设置”入口。
+- 截图：p3a-multi-menu-1440-final.png、p3a-multi-menu-900-v2.png、p3a-multi-menu-600-v2.png、p3a-multi-menu-400-v2.png、p3a-multi-group-enabled-1440-final.png、p3a-batch-target-options-900.png、p3a-batch-delete-confirm-600.png、p3a-category-collapse-900.png、p3a-profile-settings-1440.png。
+- 未验证：100 个/200MB 浏览器边界、队列满 UI、真实登录浏览器切换设置的完整 UI 回放（API/DB 已验证）。

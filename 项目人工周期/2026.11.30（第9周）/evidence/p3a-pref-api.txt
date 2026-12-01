@@ -1,0 +1,7 @@
+﻿P3-A 同格式偏好 API 实测（2026-12-01，demo_web_003747）
+- GET /api/auth/preferences：data={jpgJpeg:false,docDocx:false,pptPptx:false,tifTiff:false}
+- PUT {jpgJpeg:true,docDocx:false,pptPptx:false,tifTiff:false}：code=200
+- 再次 GET：jpgJpeg=true（已持久化）
+- DB：sys_user.id=7 preference_json={"jpgJpeg":true,"docDocx":false,"pptPptx":false,"tifTiff":false}
+- 游客：controller 不调用后端，仅内存；后端 controller 对 GUEST 返回 FORBIDDEN（测试覆盖）。
+- 迁移：schema-v7-user-preferences.sql；sys_user.preference_json TEXT。
