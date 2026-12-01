@@ -302,6 +302,9 @@ class _UploadScreenState extends State<UploadScreen> with RouteAware {
         .where((item) => !item.invalid)
         .fold<int>(0, (sum, item) => sum + item.size);
     final additions = <_PendingFile>[];
+    final knownNames = <String>{
+      for (final item in _pending) item.name.toLowerCase(),
+    };
     final stamp = DateTime.now().microsecondsSinceEpoch;
     var index = 0;
 
@@ -309,9 +312,9 @@ class _UploadScreenState extends State<UploadScreen> with RouteAware {
       index++;
       final ext = extOf(file.name);
       final category = pendingCategoryForExt(ext);
-      final duplicate = _pending.any(
-        (item) => item.name.toLowerCase() == file.name.toLowerCase(),
-      );
+      final normalizedName = file.name.toLowerCase();
+      final duplicate = knownNames.contains(normalizedName);
+      knownNames.add(normalizedName);
       final item = _PendingFile(
         id: '$stamp-$index',
         name: file.name,
@@ -1032,11 +1035,18 @@ class _UploadScreenState extends State<UploadScreen> with RouteAware {
   @override
   Widget build(BuildContext context) {
     if (_pending.isNotEmpty) {
-      return ListView(
+      return CustomScrollView(
         controller: _scrollController,
         physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.all(16),
-        children: [_pendingSection(context)],
+        slivers: [
+          SliverPadding(
+            padding: const EdgeInsets.all(16),
+            sliver: SliverFillRemaining(
+              hasScrollBody: false,
+              child: _pendingSection(context),
+            ),
+          ),
+        ],
       );
     }
     final minHeight = MediaQuery.sizeOf(context).height + 96;
