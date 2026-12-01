@@ -1,0 +1,12 @@
+﻿P3-A 待命区自检（2026-12-01，代码 head 0c4f244）
+- 前端 core analyze 0；core test 32/32（新增 pending_rules_test、更新 home_page_test）。
+- Web analyze 0；Web release build 成功。
+- 后端 Docker build 成功；schema-v6 已应用到本地 MySQL；task_batch 与 convert_task.batch_id 存在。
+- 后端 CI 46717430446（2 jobs）success；Flutter CI 46717430867（8/8）success，head 0c4f244。
+- 真实浏览器（1440/600/400）：
+  - 多文件拖入 2 个 png + 1 个 exe；2 个有效进入图片组，exe 进入“非法格式”折叠组。
+  - 每项独立目标格式选择 WEBP；点击开始转换后批次 #3：2 成功 / 0 失败；任务 #77/#78。
+  - 截图：p3a-pending-1440.png、p3a-pending-600.png、p3a-pending-400.png、p3a-targets-selected-1440.png、p3a-batch-result-1440.png。
+- API 证据：p3a-batch-api.txt；DB 证据：p3a-db.txt。
+- 边界状态：代码已实现上传失败/队列满/部分成功/重复文件名/缺目标阻塞；其中“部分成功”已 API 实测，其余 UI 路径未逐一浏览器构造。
+- 未验证：100 个/200MB 上限的浏览器边界；批量赋值/按类全选/多选真实点击；单文件待命；队列满 UI；重复文件名 UI；P3-B 批次列表/ZIP；P3-C R2/R4/chip。

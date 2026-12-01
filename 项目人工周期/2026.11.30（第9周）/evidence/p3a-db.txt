@@ -1,0 +1,7 @@
+﻿id	user_id	name	created_at
+3	46	NULL	2026-12-01 18:38:25
+1	45	P3A test	2026-12-01 18:31:43
+id	batch_id	target_format	status
+78	3	webp	SUCCESS
+77	3	webp	SUCCESS
+76	1	webp	SUCCESS

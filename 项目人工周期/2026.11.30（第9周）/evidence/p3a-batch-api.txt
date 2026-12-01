@@ -1,0 +1,12 @@
+﻿P3-A 批次 API 实测（2026-12-01，本地 Docker app）
+- 部分成功：POST /api/tasks/batches，2 项（png→webp 有效，png→pdf 不支持）
+  - code=200, batchId=1, status=PARTIAL, total=2, created=1, failed=1
+  - item a: taskId=76, status=QUEUED
+  - item b: errorCode=1003, FORMAT_NOT_SUPPORTED, message="暂不支持 png → pdf"
+- 全部失败：POST /api/tasks/batches，1 项 png→pdf
+  - code=200, batchId=null, status=ALL_FAILED, total=1, created=0, failed=1
+  - 未创建 task_batch 行。
+- 前端真实批次：待命区 2 个 png，选择 WEBP 后“开始转换”
+  - SnackBar: 批次 #3：2 成功 / 0 失败
+  - 待命项显示任务 #77、#78 已创建。
+- DB 核验：task_batch id=3 user_id=46 created_at=2026-12-01 18:38:25；convert_task id=77/78 batch_id=3 target=webp status=SUCCESS。

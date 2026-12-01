@@ -1,0 +1,9 @@
+BEFORE_SIZE=8746
+BEFORE_SHA256=65389cb4b2d5325b0c0f0abfddc39c9ab3c696cf5d56347ed46609fdb9f70f86
+AFTER_SIZE=10573
+AFTER_SHA256=46eab032af1d309c827d1c0f921ed9ccc0387deea27d0d4f6e516847d1aca0ba
+original_p3_line_present=True
+p3_a_present=True
+p3_b_present=True
+p3_c_present=True
+modification_section_present=True
