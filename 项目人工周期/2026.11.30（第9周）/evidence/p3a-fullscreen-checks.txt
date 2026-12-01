@@ -1,0 +1,7 @@
+﻿P3-A 全屏与跨断点修复（2026-12-01）
+- 全屏待命区：有 pending 文件时隐藏 Logo/格式区/提示/上传 Hero，AppBar 压缩为“数量 + 添加文件 + 清空”，工作区内部滚动。
+- 证据：p3a-fullscreen-1440.png、p3a-fullscreen-600.png、p3a-fullscreen-800.png、p3a-fullscreen-single-900.png、p3a-fullscreen-single-400.png、p3a-cleared-800.png。
+- 跨断点：800 展开格式后切 600 仍展开，切回 800 保持（p3a-format-expanded-800/600/back800.png）；widget test `home_responsive_state_test.dart` 覆盖。
+- 待命区跨宽：1440→600→800 文件仍在（p3a-fullscreen-1440/600/800.png）。
+- AppBar 压缩：待命时无“文枢”、环境信息、通知；仅数量/添加/清空（语义检查已见）。
+- 未验证：400 多文件全屏、批量赋值/多选/按类全选真实点击、队列满/重名/额度边界、单文件真机多端。

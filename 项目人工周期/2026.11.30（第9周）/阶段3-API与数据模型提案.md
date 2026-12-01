@@ -183,3 +183,9 @@ CREATE INDEX idx_convert_task_batch ON convert_task(batch_id);
 - ZIP 流式、不持久化、不设额外过期。
 - 7z 只评估，不实现。
 - 不改变 P4/P5/P6。
+
+## 11. 2026-12-01 追加：422 已实现
+
+- `POST /api/tasks/batches` 全部失败返回 HTTP 422，body code=422、status=ALL_FAILED、batchId=null；不创建 task_batch。
+- 部分成功仍 HTTP 200/PARTIAL。
+- 证据：`evidence/p3a-422.txt`。

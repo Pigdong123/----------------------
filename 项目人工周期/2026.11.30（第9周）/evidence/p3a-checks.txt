@@ -10,3 +10,13 @@
 - API 证据：p3a-batch-api.txt；DB 证据：p3a-db.txt。
 - 边界状态：代码已实现上传失败/队列满/部分成功/重复文件名/缺目标阻塞；其中“部分成功”已 API 实测，其余 UI 路径未逐一浏览器构造。
 - 未验证：100 个/200MB 上限的浏览器边界；批量赋值/按类全选/多选真实点击；单文件待命；队列满 UI；重复文件名 UI；P3-B 批次列表/ZIP；P3-C R2/R4/chip。
+
+## 2026-12-01 追加：全屏/断点/422/测试
+
+- 全屏待命区与压缩 AppBar 已实现；清空恢复首页。
+- 跨 720 rail/bar 状态保持；widget test + 浏览器截图。
+- 全部失败 HTTP 422/ALL_FAILED；后端批次测试 CI 46730920232 success；Flutter CI 46729321228 8/8 success（f0f2c2b）。
+- 最终代码 head 3d3f8f0（测试修复）；core 33/33；Web build 成功。
+
+- 最终代码 head 446e77d：待命区填满、同批重名提示；Flutter CI 46732594727 8/8 success。
+- 全屏/断点/422/批量赋值/重名/单文件证据见 p3a-fullscreen-*、p3a-bulk-*、p3a-duplicate-final-*、p3a-422.txt。

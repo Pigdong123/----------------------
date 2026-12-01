@@ -1,0 +1,6 @@
+﻿P3-A HTTP 422 验证（2026-12-01，本地 Docker app）
+请求：POST /api/tasks/batches，单 item png→pdf（不支持）
+原始响应：
+HTTP/1.1 422
+{"code":422,"message":"批次全部失败，未创建批次","data":{"batchId":null,"name":"allfail422","status":"ALL_FAILED","total":1,"created":0,"failed":1,"items":[{"clientItemId":"x","success":false,"taskId":null,"status":null,"errorCode":1003,"errorCodeName":"FORMAT_NOT_SUPPORTED","message":"暂不支持 png → pdf"}]}}
+- 未创建 task_batch 行；部分成功路径仍 200/PARTIAL。

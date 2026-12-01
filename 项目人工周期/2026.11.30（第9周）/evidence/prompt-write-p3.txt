@@ -7,3 +7,5 @@ p3_a_present=True
 p3_b_present=True
 p3_c_present=True
 modification_section_present=True
+
+AFTER_SHA256 按 LF 归一化计算；实际文件写入为 CRLF。未再修改提示词.md。
