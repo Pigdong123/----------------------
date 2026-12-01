@@ -80,7 +80,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('文枢'), findsOneWidget);
-    expect(find.text('文件篮'), findsOneWidget);
+    expect(find.text('文件篮'), findsNothing);
     expect(find.text('拖拽文件到此处，或选择文件'), findsOneWidget);
     expect(find.text('向下滚动查看支持的格式'), findsOneWidget);
     expect(find.text('查看支持的格式'), findsOneWidget);
@@ -219,7 +219,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('文件篮'), findsOneWidget);
+    expect(find.text('文件篮'), findsNothing);
     expect(find.text('格式目录加载失败'), findsNothing);
 
     await _tapExpand(tester);
