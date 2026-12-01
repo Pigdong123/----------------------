@@ -39,6 +39,20 @@ class TaskService {
     return PageData.fromJson(asMap(data), ConvertTask.fromJson);
   }
 
+  Future<BatchCreateResult> createBatch({
+    String? name,
+    required List<Map<String, dynamic>> items,
+  }) async {
+    final data = await _api.post(
+      '/tasks/batches',
+      data: {
+        if (name != null && name.trim().isNotEmpty) 'name': name.trim(),
+        'items': items,
+      },
+    );
+    return BatchCreateResult.fromJson(asMap(data));
+  }
+
   Future<ConvertTask> detail(int taskId) async =>
       ConvertTask.fromJson(asMap(await _api.get('/tasks/$taskId')));
 

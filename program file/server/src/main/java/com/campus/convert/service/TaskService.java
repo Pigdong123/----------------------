@@ -1,5 +1,7 @@
 package com.campus.convert.service;
 
+import com.campus.convert.domain.dto.BatchCreateRequest;
+import com.campus.convert.domain.dto.BatchCreateResponse;
 import com.campus.convert.domain.dto.PageResponse;
 import com.campus.convert.domain.dto.TaskCreateRequest;
 import com.campus.convert.domain.dto.TaskResponse;
@@ -13,6 +15,8 @@ import com.campus.convert.domain.enums.TaskStatusEnum;
 public interface TaskService {
 
     TaskResponse create(TaskCreateRequest request);
+
+    BatchCreateResponse createBatch(BatchCreateRequest request);
 
     TaskResponse get(Long taskId);
 

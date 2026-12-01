@@ -7,16 +7,22 @@ import com.campus.convert.ai.AiService;
 import com.campus.convert.common.BaseContext;
 import com.campus.convert.common.BizException;
 import com.campus.convert.common.ResultCode;
+import com.campus.convert.domain.dto.BatchCreateRequest;
+import com.campus.convert.domain.dto.BatchCreateResponse;
+import com.campus.convert.domain.dto.BatchItemRequest;
+import com.campus.convert.domain.dto.BatchItemResult;
 import com.campus.convert.domain.dto.PageResponse;
 import com.campus.convert.domain.dto.TaskCreateRequest;
 import com.campus.convert.domain.dto.TaskResponse;
 import com.campus.convert.domain.entity.ConvertTask;
 import com.campus.convert.domain.entity.FileRecord;
 import com.campus.convert.domain.entity.FormatTemplate;
+import com.campus.convert.domain.entity.TaskBatch;
 import com.campus.convert.domain.enums.RoleEnum;
 import com.campus.convert.domain.enums.TaskStatusEnum;
 import com.campus.convert.mapper.ConvertTaskMapper;
 import com.campus.convert.mapper.FileRecordMapper;
+import com.campus.convert.mapper.TaskBatchMapper;
 import com.campus.convert.queue.TaskQueue;
 import com.campus.convert.security.DownloadTokenStore;
 import com.campus.convert.security.JwtUtil;
@@ -33,8 +39,10 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
+import org.springframework.util.unit.DataSize;
 
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
@@ -54,6 +62,7 @@ public class TaskServiceImpl implements TaskService {
 
     private final ConvertTaskMapper convertTaskMapper;
     private final FileRecordMapper fileRecordMapper;
+    private final TaskBatchMapper taskBatchMapper;
     private final FormatTemplateService formatTemplateService;
     private final FormatCatalogService formatCatalogService;
     private final QuotaService quotaService;
@@ -74,6 +83,15 @@ public class TaskServiceImpl implements TaskService {
 
     @Value("${campus.queue.redline:200}")
     private int queueRedline;
+
+    @Value("${campus.task.batch.guest-max-files:100}")
+    private int batchGuestMaxFiles;
+
+    @Value("${campus.task.batch.guest-max-total-size:200MB}")
+    private String batchGuestMaxTotalSize;
+
+    @Value("${campus.task.batch.member-max-total-size:500MB}")
+    private String batchMemberMaxTotalSize;
 
     @Override
     public TaskResponse create(TaskCreateRequest request) {
@@ -143,6 +161,99 @@ public class TaskServiceImpl implements TaskService {
             }
             throw e;
         }
+    }
+
+    @Override
+    public BatchCreateResponse createBatch(BatchCreateRequest request) {
+        Long userId = BaseContext.getUserId();
+        boolean guest = RoleEnum.GUEST.name().equals(BaseContext.getUserRole());
+        int total = request.getItems().size();
+        if (guest && total > batchGuestMaxFiles) {
+            throw new BizException(ResultCode.BAD_REQUEST,
+                    "访客单次最多 " + batchGuestMaxFiles + " 个文件");
+        }
+
+        long maxTotalBytes = DataSize.parse(guest ? batchGuestMaxTotalSize : batchMemberMaxTotalSize).toBytes();
+        long totalBytes = 0;
+        for (BatchItemRequest item : request.getItems()) {
+            FileRecord source = fileService.getOwned(item.getSourceFileId());
+            if (source.getSize() != null) {
+                totalBytes += source.getSize();
+            }
+        }
+        if (totalBytes > maxTotalBytes) {
+            throw new BizException(ResultCode.FILE_TOO_LARGE,
+                    "单次文件总大小超过上限（" + (maxTotalBytes / 1024 / 1024) + "MB）");
+        }
+
+        TaskBatch batch = new TaskBatch();
+        batch.setUserId(userId);
+        batch.setName(StringUtils.hasText(request.getName()) ? request.getName().trim() : null);
+        batch.setCreatedAt(LocalDateTime.now());
+        taskBatchMapper.insert(batch);
+
+        List<BatchItemResult> results = new ArrayList<>();
+        int created = 0;
+        int failed = 0;
+        for (BatchItemRequest item : request.getItems()) {
+            BatchItemResult result = new BatchItemResult();
+            result.setClientItemId(item.getClientItemId());
+            TaskCreateRequest single = new TaskCreateRequest();
+            single.setSourceFileId(item.getSourceFileId());
+            single.setTargetFormat(item.getTargetFormat());
+            single.setParams(item.getParams());
+            try {
+                TaskResponse task = create(single);
+                ConvertTask entity = convertTaskMapper.selectById(task.getId());
+                if (entity != null) {
+                    entity.setBatchId(batch.getId());
+                    convertTaskMapper.updateById(entity);
+                }
+                result.setSuccess(true);
+                result.setTaskId(task.getId());
+                result.setStatus(task.getStatus());
+                created++;
+            } catch (BizException ex) {
+                result.setSuccess(false);
+                result.setErrorCode(ex.getCode());
+                result.setErrorCodeName(resultCodeName(ex.getCode()));
+                result.setMessage(ex.getMessage());
+                failed++;
+            } catch (RuntimeException ex) {
+                log.warn("批次任务创建失败: batchId={}, fileId={}", batch.getId(), item.getSourceFileId(), ex);
+                result.setSuccess(false);
+                result.setErrorCode(ResultCode.INTERNAL_ERROR.getCode());
+                result.setErrorCodeName(ResultCode.INTERNAL_ERROR.name());
+                result.setMessage("任务创建失败");
+                failed++;
+            }
+            results.add(result);
+        }
+
+        BatchCreateResponse response = new BatchCreateResponse();
+        response.setName(batch.getName());
+        response.setTotal(total);
+        response.setCreated(created);
+        response.setFailed(failed);
+        response.setItems(results);
+        if (created == 0) {
+            taskBatchMapper.deleteById(batch.getId());
+            response.setBatchId(null);
+            response.setStatus("ALL_FAILED");
+        } else {
+            response.setBatchId(batch.getId());
+            response.setStatus(failed == 0 ? "COMPLETE" : "PARTIAL");
+        }
+        return response;
+    }
+
+    private String resultCodeName(int code) {
+        for (ResultCode value : ResultCode.values()) {
+            if (value.getCode() == code) {
+                return value.name();
+            }
+        }
+        return "UNKNOWN";
     }
 
     @Override
@@ -364,6 +475,13 @@ public class TaskServiceImpl implements TaskService {
         TaskResponse response = new TaskResponse();
         response.setId(task.getId());
         response.setSourceFileId(task.getSourceFileId());
+        response.setBatchId(task.getBatchId());
+        if (task.getBatchId() != null) {
+            TaskBatch batch = taskBatchMapper.selectById(task.getBatchId());
+            if (batch != null) {
+                response.setBatchName(batch.getName());
+            }
+        }
         FileRecord source = fileRecordMapper.selectById(task.getSourceFileId());
         if (source != null) {
             response.setSourceFileName(source.getOriginalName());

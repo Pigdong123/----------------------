@@ -21,6 +21,8 @@ public class ConvertTask implements Serializable {
 
     private Long sourceFileId;
 
+    private Long batchId;
+
     private String targetFormat;
 
     private String params;

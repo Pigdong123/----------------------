@@ -10,6 +10,9 @@ const String downloadsReleasesUrl = String.fromEnvironment(
   defaultValue: '',
 );
 const int maxUploadBytes = 200 * 1024 * 1024;
+const int guestBatchMaxFiles = 100;
+const int guestBatchMaxTotalBytes = 200 * 1024 * 1024;
+const int memberBatchMaxTotalBytes = 500 * 1024 * 1024;
 
 // 与后端 campus.file.allowed-extensions 保持一致；目标格式仍由上传后 /formats 推荐动态决定
 const List<String> allowedExtensions = [
@@ -142,4 +145,65 @@ String extOf(String? name) {
   final index = name.lastIndexOf('.');
   if (index < 0 || index == name.length - 1) return '';
   return name.substring(index + 1).toLowerCase();
+}
+
+const List<String> pendingCategoryOrder = [
+  'document',
+  'audio',
+  'image',
+  'video',
+  'subtitle',
+  'other',
+  'invalid',
+];
+
+String pendingCategoryForExt(String ext) {
+  switch (ext) {
+    case 'doc':
+    case 'docx':
+    case 'ppt':
+    case 'pptx':
+    case 'pdf':
+    case 'pages':
+    case 'caj':
+    case 'djvu':
+    case 'djv':
+      return 'document';
+    case 'flac':
+    case 'wav':
+    case 'm4a':
+    case 'mp3':
+    case 'ogg':
+    case 'ncm':
+      return 'audio';
+    case 'png':
+    case 'jpg':
+    case 'jpeg':
+    case 'heic':
+    case 'heif':
+    case 'webp':
+    case 'bmp':
+    case 'tiff':
+      return 'image';
+    case 'm4s':
+    case 'mov':
+    case 'hevc':
+    case 'mkv':
+    case 'avi':
+    case 'mp4':
+      return 'video';
+    case 'srt':
+    case 'vtt':
+    case 'ass':
+    case 'ssa':
+      return 'subtitle';
+    default:
+      return allowedExtensions.contains(ext) ? 'other' : 'invalid';
+  }
+}
+
+String pendingCategoryLabel(String category) {
+  if (category == 'invalid') return '非法格式';
+  if (category == 'other') return '其他';
+  return formatCategoryLabels[category] ?? category;
 }

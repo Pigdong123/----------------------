@@ -48,6 +48,20 @@ class _FakeFormatService extends FormatCatalogService {
   }
 }
 
+
+Future<void> _tapExpand(WidgetTester tester) async {
+  tester.view.physicalSize = const Size(1200, 2000);
+  tester.view.devicePixelRatio = 1;
+  addTearDown(() {
+    tester.view.resetPhysicalSize();
+    tester.view.resetDevicePixelRatio();
+  });
+  await tester.pumpAndSettle();
+  final finder = find.text('查看支持的格式');
+  await tester.tap(finder);
+  await tester.pumpAndSettle();
+}
+
 void main() {
   setUp(() {
     HomeController.tabIndex.value = 0;
@@ -66,14 +80,14 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('文枢'), findsOneWidget);
-    expect(find.text('选择课程资源'), findsOneWidget);
+    expect(find.text('待命区'), findsOneWidget);
     expect(find.text('拖拽文件到此处，或选择文件'), findsOneWidget);
     expect(find.text('向下滚动查看支持的格式'), findsOneWidget);
     expect(find.text('查看支持的格式'), findsOneWidget);
     expect(find.text('支持的格式'), findsNothing);
     expect(find.byKey(const ValueKey('format-png-webp')), findsNothing);
 
-    await tester.tap(find.text('查看支持的格式'));
+    await _tapExpand(tester);
     await tester.pump();
     expect(find.byType(AnimatedSize), findsOneWidget);
     expect(find.byType(AnimatedSwitcher), findsOneWidget);
@@ -124,7 +138,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.text('查看支持的格式'));
+    await _tapExpand(tester);
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('format-png-webp')), findsOneWidget);
 
@@ -176,7 +190,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.text('查看支持的格式'));
+    await _tapExpand(tester);
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('format-png-webp')), findsOneWidget);
 
@@ -205,10 +219,10 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('选择课程资源'), findsOneWidget);
+    expect(find.text('待命区'), findsOneWidget);
     expect(find.text('格式目录加载失败'), findsNothing);
 
-    await tester.tap(find.text('查看支持的格式'));
+    await _tapExpand(tester);
     await tester.pumpAndSettle();
     expect(find.text('格式目录加载失败'), findsOneWidget);
     expect(find.text('重试'), findsOneWidget);

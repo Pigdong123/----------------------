@@ -440,6 +440,71 @@ class FormatCatalog {
   }
 }
 
+
+class BatchItemResult {
+  final String? clientItemId;
+  final bool success;
+  final int? taskId;
+  final String? status;
+  final int? errorCode;
+  final String? errorCodeName;
+  final String? message;
+
+  const BatchItemResult({
+    this.clientItemId,
+    required this.success,
+    this.taskId,
+    this.status,
+    this.errorCode,
+    this.errorCodeName,
+    this.message,
+  });
+
+  factory BatchItemResult.fromJson(Map<String, dynamic> json) =>
+      BatchItemResult(
+        clientItemId: json['clientItemId'] as String?,
+        success: asBool(json['success']),
+        taskId: json['taskId'] == null ? null : asInt(json['taskId']),
+        status: json['status'] as String?,
+        errorCode: json['errorCode'] == null ? null : asInt(json['errorCode']),
+        errorCodeName: json['errorCodeName'] as String?,
+        message: json['message'] as String?,
+      );
+}
+
+class BatchCreateResult {
+  final int? batchId;
+  final String? name;
+  final String status;
+  final int total;
+  final int created;
+  final int failed;
+  final List<BatchItemResult> items;
+
+  const BatchCreateResult({
+    required this.batchId,
+    required this.name,
+    required this.status,
+    required this.total,
+    required this.created,
+    required this.failed,
+    required this.items,
+  });
+
+  factory BatchCreateResult.fromJson(Map<String, dynamic> json) =>
+      BatchCreateResult(
+        batchId: json['batchId'] == null ? null : asInt(json['batchId']),
+        name: json['name'] as String?,
+        status: asString(json['status']),
+        total: asInt(json['total']),
+        created: asInt(json['created']),
+        failed: asInt(json['failed']),
+        items: asList(json['items'])
+            .map((item) => BatchItemResult.fromJson(asMap(item)))
+            .toList(),
+      );
+}
+
 class AuditLogEntry {
   final int id;
   final int? userId;

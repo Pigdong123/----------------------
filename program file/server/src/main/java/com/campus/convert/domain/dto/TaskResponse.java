@@ -15,6 +15,12 @@ public class TaskResponse {
     @Schema(description = "源文件ID")
     private Long sourceFileId;
 
+    @Schema(description = "批次ID（旧任务为空）")
+    private Long batchId;
+
+    @Schema(description = "批次名称（旧任务为空）")
+    private String batchName;
+
     @Schema(description = "源文件名")
     private String sourceFileName;
 

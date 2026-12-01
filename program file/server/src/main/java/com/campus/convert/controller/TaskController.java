@@ -4,6 +4,8 @@ import com.campus.convert.common.BaseContext;
 import com.campus.convert.common.BizException;
 import com.campus.convert.common.Result;
 import com.campus.convert.common.ResultCode;
+import com.campus.convert.domain.dto.BatchCreateRequest;
+import com.campus.convert.domain.dto.BatchCreateResponse;
 import com.campus.convert.domain.dto.PageResponse;
 import com.campus.convert.domain.dto.TaskCreateRequest;
 import com.campus.convert.domain.dto.TaskResponse;
@@ -56,6 +58,14 @@ public class TaskController {
     public Result<TaskResponse> create(@Valid @RequestBody TaskCreateRequest request) {
         TaskResponse response = taskService.create(request);
         auditLogService.record("CREATE_TASK", "task:" + response.getId(), null);
+        return Result.ok(response);
+    }
+
+    @Operation(summary = "创建批次转换任务")
+    @PostMapping("/batches")
+    public Result<BatchCreateResponse> createBatch(@Valid @RequestBody BatchCreateRequest request) {
+        BatchCreateResponse response = taskService.createBatch(request);
+        auditLogService.record("CREATE_TASK_BATCH", "batch:" + response.getBatchId(), null);
         return Result.ok(response);
     }
 

@@ -4,10 +4,10 @@ import 'package:material_ui/material_ui.dart';
 
 import '../core/api/api_exception.dart';
 import '../core/state/app_route_observer.dart';
+import '../core/state/app_scope.dart';
 import '../core/state/home_controller.dart';
 import '../core/utils/constants.dart';
 import '../core/utils/formatters.dart';
-import '../core/utils/json_utils.dart';
 import '../core/utils/permissions.dart';
 import '../core/web/web_file_drop.dart';
 import '../core/widgets/common_widgets.dart';
@@ -16,22 +16,62 @@ import '../models/models.dart';
 import '../services/file_service.dart';
 import '../services/format_catalog_service.dart';
 import '../services/task_service.dart';
-import 'downloads_screen.dart';
 import 'offline_screen.dart';
-import 'task_detail_screen.dart';
 
 class UploadScreen extends StatefulWidget {
   final FormatCatalogService? formatService;
+  final FileService? fileService;
+  final TaskService? taskService;
 
-  const UploadScreen({super.key, this.formatService});
+  const UploadScreen({
+    super.key,
+    this.formatService,
+    this.fileService,
+    this.taskService,
+  });
 
   @override
   State<UploadScreen> createState() => _UploadScreenState();
 }
 
+class _PendingFile {
+  final String id;
+  final String name;
+  final String ext;
+  final int size;
+  final String category;
+  final String? path;
+  final Uint8List? bytes;
+
+  String status;
+  String? error;
+  String? target;
+  int? fileId;
+  List<String> targets;
+  bool selected = false;
+  bool duplicate = false;
+
+  _PendingFile({
+    required this.id,
+    required this.name,
+    required this.ext,
+    required this.size,
+    required this.category,
+    required this.path,
+    required this.bytes,
+    required this.status,
+    required this.targets,
+  });
+
+  bool get invalid => category == 'invalid';
+  bool get canSelect => !invalid;
+  bool get uploaded => status == 'uploaded' || status == 'created';
+  bool get needsTarget => status == 'uploaded' && target == null;
+}
+
 class _UploadScreenState extends State<UploadScreen> with RouteAware {
-  final _fileService = FileService();
-  final _taskService = TaskService();
+  late final FileService _fileService;
+  late final TaskService _taskService;
   late final FormatCatalogService _formatService;
   late final WebFileDropController _webDrop;
   final _scrollController = ScrollController();
@@ -40,30 +80,23 @@ class _UploadScreenState extends State<UploadScreen> with RouteAware {
   bool _dragActive = false;
   bool _uploadHovered = false;
   bool _suppressScrollExpand = false;
+  bool _picking = false;
+  bool _startingBatch = false;
 
   FormatCatalog? _catalog;
   bool _formatsLoading = true;
   bool _formatsExpanded = false;
   String? _formatsError;
-
-  bool _picking = false;
-  bool _uploading = false;
-  bool _creating = false;
-  bool _batchBusy = false;
-  double? _progress;
   String? _error;
-  String? _fileName;
-  String? _filePath;
-  Uint8List? _bytes;
-  int _fileSize = 0;
-  UploadResponse? _upload;
-  String? _target;
-  Map<String, dynamic> _params = {};
-  ConvertTask? _created;
+  String? _batchTarget;
+  final List<_PendingFile> _pending = [];
+  final Set<String> _selected = {};
 
   @override
   void initState() {
     super.initState();
+    _fileService = widget.fileService ?? FileService();
+    _taskService = widget.taskService ?? TaskService();
     _formatService = widget.formatService ?? FormatCatalogService();
     _webDrop = WebFileDropController(
       onActive: _onDragActive,
@@ -126,28 +159,16 @@ class _UploadScreenState extends State<UploadScreen> with RouteAware {
   }
 
   Future<void> _onDroppedFiles(List<WebDroppedFile> files) async {
-    if (!mounted || HomeController.tabIndex.value != 0) return;
-    if (files.length > 1) {
-      setState(() => _error = '一次拖入一个文件；批量提交请使用按钮');
-      return;
-    }
-    final file = files.first;
-    final dot = file.name.lastIndexOf('.');
-    final ext = dot < 0 ? '' : file.name.substring(dot + 1).toLowerCase();
-    if (!allowedExtensions.contains(ext)) {
-      setState(() => _error = '不支持的文件格式：${ext.isEmpty ? '无后缀' : '.$ext'}');
-      return;
-    }
-    if (file.size > maxUploadBytes) {
-      setState(() => _error = '文件超过 200MB 限制');
-      return;
-    }
-    await _applySelectedFile(
-      name: file.name,
-      path: null,
-      bytes: file.bytes,
-      size: file.size,
-    );
+    if (!mounted || HomeController.tabIndex.value != 0 || files.isEmpty) return;
+    await _addIncoming([
+      for (final file in files)
+        _IncomingFile(
+          name: file.name,
+          path: null,
+          bytes: file.bytes,
+          size: file.size,
+        ),
+    ]);
   }
 
   void _onHomeScroll() {
@@ -186,7 +207,14 @@ class _UploadScreenState extends State<UploadScreen> with RouteAware {
     });
     try {
       final catalog = await _formatService.fetch();
-      if (mounted) setState(() => _catalog = catalog);
+      if (mounted) {
+        setState(() {
+          _catalog = catalog;
+          for (final item in _pending) {
+            if (!item.invalid) item.targets = _targetOptionsFor(item.ext);
+          }
+        });
+      }
     } catch (_) {
       if (mounted) setState(() => _formatsError = '格式目录加载失败');
     } finally {
@@ -194,32 +222,47 @@ class _UploadScreenState extends State<UploadScreen> with RouteAware {
     }
   }
 
-  Future<void> _pickFile() async {
+  List<String> _targetOptionsFor(String ext) {
+    final catalog = _catalog;
+    if (catalog != null) {
+      final values = <String>{};
+      for (final option in catalog.formats) {
+        if (option.sourceExt.toLowerCase() == ext && option.available) {
+          values.add(option.targetExt.toLowerCase());
+        }
+      }
+      if (values.isNotEmpty) return values.toList()..sort();
+    }
+    return List<String>.from(targetFormatsByExt[ext] ?? const <String>[]);
+  }
+
+  Future<void> _pickFiles() async {
     await AppPermissions.ensureAndroidPermissions();
     setState(() {
       _picking = true;
       _error = null;
     });
     try {
-      final file = await FilePicker.pickFile(
-        dialogTitle: '选择课程资源',
+      final files = await FilePicker.pickFiles(
+        dialogTitle: '选择课程资源（可多选）',
         type: FileType.custom,
         allowedExtensions: allowedExtensions,
       );
-      if (file == null) return;
-      final size = file.lengthSync() ?? await file.length() ?? 0;
-      if (size > maxUploadBytes) {
-        setState(() => _error = '文件超过 200MB 限制');
-        return;
+      final incoming = <_IncomingFile>[];
+      for (final file in files) {
+        final size = file.lengthSync() ?? await file.length() ?? 0;
+        final path = file.path;
+        final bytes = path == null ? await file.readAsBytes() : null;
+        incoming.add(
+          _IncomingFile(
+            name: file.name,
+            path: path,
+            bytes: bytes,
+            size: size,
+          ),
+        );
       }
-      final path = file.path;
-      final bytes = path == null ? await file.readAsBytes() : null;
-      await _applySelectedFile(
-        name: file.name,
-        path: path,
-        bytes: bytes,
-        size: size,
-      );
+      await _addIncoming(incoming);
     } catch (error) {
       if (mounted) setState(() => _error = '选择文件失败：$error');
     } finally {
@@ -227,78 +270,243 @@ class _UploadScreenState extends State<UploadScreen> with RouteAware {
     }
   }
 
-  Future<void> _applySelectedFile({
-    required String name,
-    required String? path,
-    required Uint8List? bytes,
-    required int size,
-  }) async {
+  Future<void> _addIncoming(List<_IncomingFile> incoming) async {
+    if (!mounted || incoming.isEmpty) return;
+    final session = AppScope.maybeRead(context);
+    final guest = session?.isGuest ?? true;
+    final maxFiles = guest ? guestBatchMaxFiles : 0;
+    final maxTotal = guest ? guestBatchMaxTotalBytes : memberBatchMaxTotalBytes;
+    var currentCount = _pending.where((item) => !item.invalid).length;
+    var currentBytes = _pending
+        .where((item) => !item.invalid)
+        .fold<int>(0, (sum, item) => sum + item.size);
+    final additions = <_PendingFile>[];
+    final stamp = DateTime.now().microsecondsSinceEpoch;
+    var index = 0;
+
+    for (final file in incoming) {
+      index++;
+      final ext = extOf(file.name);
+      final category = pendingCategoryForExt(ext);
+      final duplicate = _pending.any(
+        (item) => item.name.toLowerCase() == file.name.toLowerCase(),
+      );
+      final item = _PendingFile(
+        id: '$stamp-$index',
+        name: file.name,
+        ext: ext,
+        size: file.size,
+        category: category,
+        path: file.path,
+        bytes: file.bytes,
+        status: 'uploading',
+        targets: category == 'invalid' ? const [] : _targetOptionsFor(ext),
+      )..duplicate = duplicate;
+
+      if (category == 'invalid') {
+        item
+          ..status = 'invalid'
+          ..error = '不支持的格式';
+      } else if (file.size > maxUploadBytes) {
+        item
+          ..status = 'failed'
+          ..error = '文件超过 200MB';
+      } else if (guest && currentCount >= maxFiles) {
+        item
+          ..status = 'failed'
+          ..error = '访客单次最多 $maxFiles 个文件';
+      } else if (currentBytes + file.size > maxTotal) {
+        item
+          ..status = 'failed'
+          ..error = '文件总大小超过 ${maxTotal ~/ (1024 * 1024)}MB';
+      } else {
+        currentCount++;
+        currentBytes += file.size;
+      }
+      additions.add(item);
+    }
+
     if (!mounted) return;
     setState(() {
-      _fileName = name;
-      _filePath = path;
-      _bytes = bytes;
-      _fileSize = size;
-      _upload = null;
-      _created = null;
-      _progress = null;
+      _pending.addAll(additions);
       _error = null;
     });
-    await _uploadFile();
-  }
 
-  Future<void> _uploadFile() async {
-    if (_fileName == null) return;
-    setState(() {
-      _uploading = true;
-      _progress = 0;
-      _error = null;
-    });
-    try {
-      final response = await _fileService.upload(
-        name: _fileName!,
-        path: _filePath,
-        bytes: _bytes,
-        onProgress: (sent, total) {
-          if (!mounted || total <= 0) return;
-          setState(() => _progress = sent / total);
-        },
-      );
-      if (!mounted) return;
-      final targets = response.recommendedFormats.isNotEmpty
-          ? response.recommendedFormats
-          : (targetFormatsByExt[response.ext] ?? const <String>[]);
-      setState(() {
-        _upload = response;
-        _target = targets.isNotEmpty ? targets.first : null;
-        _params = defaultParamsFor(_target);
-      });
-    } on ApiException catch (error) {
-      if (mounted) setState(() => _error = error.message);
-    } catch (error) {
-      if (mounted) setState(() => _error = '上传失败：$error');
-    } finally {
-      if (mounted) setState(() => _uploading = false);
+    for (final item in additions.where((item) => item.status == 'uploading')) {
+      await _uploadPending(item);
     }
   }
 
-  Future<void> _createTask() async {
-    final upload = _upload;
-    final target = _target;
-    if (upload == null || target == null) return;
+  Future<void> _uploadPending(_PendingFile item) async {
+    try {
+      final response = await _fileService.upload(
+        name: item.name,
+        path: item.path,
+        bytes: item.bytes,
+      );
+      if (!mounted) return;
+      setState(() {
+        item
+          ..fileId = response.fileId
+          ..targets = _targetOptionsFor(response.ext)
+          ..status = 'uploaded';
+        if (item.targets.isEmpty) {
+          item.error = '没有可用目标格式';
+        }
+      });
+    } on ApiException catch (error) {
+      if (!mounted) return;
+      setState(() {
+        item
+          ..status = 'failed'
+          ..error = error.message;
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        item
+          ..status = 'failed'
+          ..error = '上传失败：$error';
+      });
+    }
+  }
+
+  void _setTarget(_PendingFile item, String? target) {
     setState(() {
-      _creating = true;
+      item.target = target;
+      item.error = null;
+      _error = null;
+    });
+  }
+
+  void _toggleSelected(_PendingFile item) {
+    if (!item.canSelect) return;
+    setState(() {
+      if (_selected.contains(item.id)) {
+        _selected.remove(item.id);
+        item.selected = false;
+      } else {
+        _selected.add(item.id);
+        item.selected = true;
+      }
+    });
+  }
+
+  void _selectCategory(String category) {
+    setState(() {
+      for (final item in _pending) {
+        if (item.category == category && item.canSelect && item.uploaded) {
+          _selected.add(item.id);
+          item.selected = true;
+        }
+      }
+    });
+  }
+
+  List<String> get _selectedTargetOptions {
+    final values = <String>{};
+    for (final item in _pending) {
+      if (_selected.contains(item.id)) values.addAll(item.targets);
+    }
+    final result = values.toList()..sort();
+    if (_batchTarget != null && !result.contains(_batchTarget)) {
+      _batchTarget = null;
+    }
+    return result;
+  }
+
+  void _applyBatchTarget() {
+    final target = _batchTarget;
+    if (target == null || _selected.isEmpty) return;
+    var applied = 0;
+    var skipped = 0;
+    setState(() {
+      for (final item in _pending) {
+        if (!_selected.contains(item.id)) continue;
+        if (item.targets.contains(target)) {
+          item.target = target;
+          item.error = null;
+          applied++;
+        } else {
+          item.error = '目标格式不可用：${target.toUpperCase()}';
+          skipped++;
+        }
+      }
+      _batchTarget = null;
+    });
+    showSnack(
+      context,
+      '批量赋值：成功 $applied，跳过 $skipped',
+    );
+  }
+
+  void _removePending(_PendingFile item) {
+    setState(() {
+      _pending.removeWhere((entry) => entry.id == item.id);
+      _selected.remove(item.id);
+    });
+  }
+
+  Future<void> _startBatch() async {
+    final uploaded = _pending
+        .where((item) => item.status == 'uploaded' && item.fileId != null)
+        .toList();
+    final missing = uploaded.where((item) => item.target == null).toList();
+    if (missing.isNotEmpty) {
+      setState(() => _error = '请先为所有有效文件选择目标格式（${missing.length} 项未选）');
+      return;
+    }
+    if (uploaded.isEmpty) {
+      setState(() => _error = '没有可转换的有效文件');
+      return;
+    }
+
+    setState(() {
+      _startingBatch = true;
       _error = null;
     });
     try {
-      final task = await _taskService.create(
-        sourceFileId: upload.fileId,
-        targetFormat: target,
-        params: Map<String, dynamic>.from(_params),
+      final result = await _taskService.createBatch(
+        items: [
+          for (final item in uploaded)
+            {
+              'clientItemId': item.id,
+              'sourceFileId': item.fileId,
+              'targetFormat': item.target,
+              'params': defaultParamsFor(item.target),
+            },
+        ],
       );
       if (!mounted) return;
-      setState(() => _created = task);
-      showSnack(context, '任务 #${task.id} 已创建');
+      final byId = {for (final item in result.items) item.clientItemId: item};
+      var queueFull = false;
+      setState(() {
+        for (final item in uploaded) {
+          final outcome = byId[item.id];
+          if (outcome == null) continue;
+          if (outcome.success) {
+            item
+              ..status = 'created'
+              ..error = outcome.taskId == null ? null : '任务 #${outcome.taskId}';
+          } else {
+            item
+              ..status = 'failed'
+              ..error = outcome.message ?? '创建失败';
+            if (outcome.errorCode == 1012) queueFull = true;
+          }
+        }
+        _selected.clear();
+        for (final item in _pending) {
+          item.selected = false;
+        }
+      });
+      showSnack(
+        context,
+        result.batchId == null
+            ? '批次未创建：${result.created} 成功 / ${result.failed} 失败'
+            : '批次 #${result.batchId}：${result.created} 成功 / ${result.failed} 失败',
+      );
+      if (queueFull) _showQueueFull('部分任务因队列繁忙未创建');
     } on ApiException catch (error) {
       if (error.code == 1012) {
         await _showQueueFull(error.message);
@@ -306,9 +514,9 @@ class _UploadScreenState extends State<UploadScreen> with RouteAware {
         setState(() => _error = error.message);
       }
     } catch (error) {
-      if (mounted) setState(() => _error = '创建任务失败：$error');
+      if (mounted) setState(() => _error = '创建批次失败：$error');
     } finally {
-      if (mounted) setState(() => _creating = false);
+      if (mounted) setState(() => _startingBatch = false);
     }
   }
 
@@ -322,20 +530,6 @@ class _UploadScreenState extends State<UploadScreen> with RouteAware {
           Padding(
             padding: const EdgeInsets.fromLTRB(24, 0, 24, 12),
             child: Text(message),
-          ),
-          SimpleDialogOption(
-            onPressed: () => Navigator.pop(dialogContext, 'windows'),
-            child: const ListTile(
-              leading: Icon(Icons.desktop_windows_outlined),
-              title: Text('Windows 下载'),
-            ),
-          ),
-          SimpleDialogOption(
-            onPressed: () => Navigator.pop(dialogContext, 'android'),
-            child: const ListTile(
-              leading: Icon(Icons.android_outlined),
-              title: Text('Android 下载'),
-            ),
           ),
           SimpleDialogOption(
             onPressed: () => Navigator.pop(dialogContext, 'offline'),
@@ -354,85 +548,10 @@ class _UploadScreenState extends State<UploadScreen> with RouteAware {
         ],
       ),
     );
-    if (!mounted || choice == null || choice == 'close') return;
-    if (choice == 'offline') {
-      Navigator.of(context).push(
-        MaterialPageRoute(builder: (_) => const OfflineScreen(pushed: true)),
-      );
-    } else {
-      Navigator.of(context).push(
-        MaterialPageRoute(builder: (_) => DownloadsScreen(platform: choice)),
-      );
-    }
-  }
-
-  Future<void> _pickBatch() async {
-    await AppPermissions.ensureAndroidPermissions();
-    setState(() {
-      _batchBusy = true;
-      _error = null;
-    });
-    try {
-      final files = await FilePicker.pickFiles(
-        dialogTitle: '批量选择课程资源',
-        type: FileType.custom,
-        allowedExtensions: allowedExtensions,
-      );
-      if (files.isEmpty) return;
-      var ok = 0;
-      var failed = 0;
-      for (final file in files) {
-        final size = file.lengthSync() ?? await file.length() ?? 0;
-        if (size > maxUploadBytes) {
-          failed++;
-          continue;
-        }
-        final path = file.path;
-        final bytes = path == null ? await file.readAsBytes() : null;
-        try {
-          final upload = await _fileService.upload(
-            name: file.name,
-            path: path,
-            bytes: bytes,
-          );
-          final candidates = upload.recommendedFormats.isNotEmpty
-              ? upload.recommendedFormats
-              : (targetFormatsByExt[upload.ext] ?? const <String>[]);
-          if (candidates.isEmpty) {
-            failed++;
-            continue;
-          }
-          await _taskService.create(
-            sourceFileId: upload.fileId,
-            targetFormat: candidates.first,
-            params: defaultParamsFor(candidates.first),
-          );
-          ok++;
-        } on ApiException catch (error) {
-          if (error.code == 1012) {
-            await _showQueueFull(error.message);
-            break;
-          }
-          failed++;
-        } catch (_) {
-          failed++;
-        }
-      }
-      if (mounted) {
-        showSnack(context, '批量提交完成：成功 $ok，失败 $failed（按队列顺序执行）');
-      }
-    } catch (error) {
-      if (mounted) setState(() => _error = '批量选择失败：$error');
-    } finally {
-      if (mounted) setState(() => _batchBusy = false);
-    }
-  }
-
-  List<String> get _targets {
-    final upload = _upload;
-    if (upload == null) return const [];
-    if (upload.recommendedFormats.isNotEmpty) return upload.recommendedFormats;
-    return targetFormatsByExt[upload.ext] ?? const [];
+    if (!mounted || choice != 'offline') return;
+    Navigator.of(context).push(
+      MaterialPageRoute(builder: (_) => const OfflineScreen(pushed: true)),
+    );
   }
 
   Widget _homeBrand(BuildContext context) {
@@ -484,9 +603,7 @@ class _UploadScreenState extends State<UploadScreen> with RouteAware {
               children: [
                 Text(
                   _formatsError!,
-                  style: TextStyle(
-                    color: Theme.of(context).colorScheme.error,
-                  ),
+                  style: TextStyle(color: Theme.of(context).colorScheme.error),
                 ),
                 const SizedBox(height: 8),
                 TextButton.icon(
@@ -496,11 +613,10 @@ class _UploadScreenState extends State<UploadScreen> with RouteAware {
                 ),
               ],
             )
-          : FormatGrid(catalog: catalog ?? const FormatCatalog(
-              total: 0,
-              formats: [],
-              grouped: {},
-            )),
+          : FormatGrid(
+              catalog: catalog ??
+                  const FormatCatalog(total: 0, formats: [], grouped: {}),
+            ),
     );
   }
 
@@ -555,7 +671,130 @@ class _UploadScreenState extends State<UploadScreen> with RouteAware {
     );
   }
 
-  Widget _uploadArea(BuildContext context, UploadResponse? upload) {
+  Widget _pendingSection(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final guest = AppScope.maybeRead(context)?.isGuest ?? true;
+    final groups = <String, List<_PendingFile>>{};
+    for (final item in _pending) {
+      groups.putIfAbsent(item.category, () => []).add(item);
+    }
+    final uploaded = _pending
+        .where((item) => item.status == 'uploaded' && item.fileId != null)
+        .toList();
+    final missing = uploaded.where((item) => item.target == null).length;
+    final selectedOptions = _selectedTargetOptions;
+
+    return SectionCard(
+      title: '待命区',
+      actions: [
+        Text(
+          '${_pending.length} 个文件',
+          style: Theme.of(context).textTheme.bodySmall?.copyWith(
+            color: scheme.onSurfaceVariant,
+          ),
+        ),
+        if (_pending.isNotEmpty)
+          TextButton(
+            onPressed: () => setState(() {
+              _pending.clear();
+              _selected.clear();
+            }),
+            child: const Text('清空'),
+          ),
+      ],
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _dropZone(context),
+          const SizedBox(height: 10),
+          Text(
+            guest
+                ? '访客单次最多 100 个、总 200MB；单文件 ≤200MB'
+                : '登录用户不限数量、总 500MB；单文件 ≤200MB',
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(
+              color: scheme.onSurfaceVariant,
+            ),
+          ),
+          if (_pending.isEmpty)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 18),
+              child: Text(
+                '文件会先进入待命区；选择目标格式后再开始转换。',
+                textAlign: TextAlign.center,
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+            ),
+          for (final category in pendingCategoryOrder)
+            if (groups[category] != null)
+              _pendingGroup(context, category, groups[category]!),
+          if (_selected.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Container(
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: scheme.surfaceContainerHighest.withValues(alpha: 0.6),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Wrap(
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 8,
+                runSpacing: 6,
+                children: [
+                  Text('已选 ${_selected.length} 项'),
+                  DropdownButton<String>(
+                    value: _batchTarget,
+                    hint: const Text('批量目标格式'),
+                    items: selectedOptions
+                        .map(
+                          (value) => DropdownMenuItem(
+                            value: value,
+                            child: Text(value.toUpperCase()),
+                          ),
+                        )
+                        .toList(),
+                    onChanged: selectedOptions.isEmpty
+                        ? null
+                        : (value) => setState(() => _batchTarget = value),
+                  ),
+                  FilledButton.tonal(
+                    onPressed: selectedOptions.isEmpty || _batchTarget == null
+                        ? null
+                        : _applyBatchTarget,
+                    child: const Text('批量赋值'),
+                  ),
+                ],
+              ),
+            ),
+          ],
+          const SizedBox(height: 10),
+          if (missing > 0)
+            Text(
+              '$missing 个有效文件尚未选择目标格式',
+              style: TextStyle(color: scheme.error),
+            ),
+          if (_error != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: Text(_error!, style: TextStyle(color: scheme.error)),
+            ),
+          const SizedBox(height: 8),
+          FilledButton.icon(
+            onPressed: _startingBatch ? null : _startBatch,
+            icon: _startingBatch
+                ? const SizedBox(
+                    width: 16,
+                    height: 16,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : const Icon(Icons.play_arrow),
+            label: Text(_startingBatch ? '创建批次中…' : '开始转换'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _dropZone(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final highlighted = _dragActive || _uploadHovered;
     return MouseRegion(
@@ -564,8 +803,7 @@ class _UploadScreenState extends State<UploadScreen> with RouteAware {
       onExit: (_) => setState(() => _uploadHovered = false),
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 160),
-        curve: Curves.easeOutCubic,
-        padding: const EdgeInsets.all(18),
+        padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
           color: _dragActive
               ? scheme.primaryContainer.withValues(alpha: 0.72)
@@ -579,107 +817,200 @@ class _UploadScreenState extends State<UploadScreen> with RouteAware {
           ),
         ),
         child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Icon(
-              _dragActive
-                  ? Icons.file_download_outlined
-                  : Icons.cloud_upload_outlined,
-              size: 44,
+              _dragActive ? Icons.file_download_outlined : Icons.cloud_upload_outlined,
+              size: 38,
               color: highlighted ? scheme.primary : scheme.onSurfaceVariant,
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: 6),
             Text(
-              _dragActive ? '松开即可上传' : '拖拽文件到此处，或选择文件',
+              _dragActive ? '松开即可加入待命区' : '拖拽文件到此处，或选择文件',
               textAlign: TextAlign.center,
-              style: Theme.of(context).textTheme.titleMedium?.copyWith(
+              style: Theme.of(context).textTheme.titleSmall?.copyWith(
                 fontWeight: FontWeight.w600,
               ),
             ),
             const SizedBox(height: 4),
             Text(
-              '支持课件、听力与图片 · 单文件 ≤200MB',
-              textAlign: TextAlign.center,
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                color: scheme.onSurfaceVariant,
-              ),
-            ),
-            const SizedBox(height: 14),
-            Wrap(
-              alignment: WrapAlignment.center,
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                FilledButton.icon(
-                  onPressed: _picking || _uploading ? null : _pickFile,
-                  icon: const Icon(Icons.attach_file),
-                  label: Text(_picking ? '正在打开文件选择器…' : '选择文件'),
-                ),
-                OutlinedButton.icon(
-                  onPressed: _picking || _uploading || _batchBusy
-                      ? null
-                      : _pickBatch,
-                  icon: _batchBusy
-                      ? const SizedBox(
-                          width: 16,
-                          height: 16,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        )
-                      : const Icon(Icons.library_add_outlined),
-                  label: Text(_batchBusy ? '批量提交中…' : '批量提交（顺序）'),
-                ),
-              ],
-            ),
-            const SizedBox(height: 12),
-            Text(
-              '支持 doc/docx/ppt/pptx、flac/wav/m4a、png/jpg/jpeg 等。',
+              '支持多文件；非法格式会单独保留，不会创建任务。',
               textAlign: TextAlign.center,
               style: Theme.of(context).textTheme.bodySmall,
             ),
-            if (_fileName != null) ...[
-              const SizedBox(height: 12),
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                leading: const Icon(Icons.insert_drive_file_outlined),
-                title: Text(_fileName!),
-                subtitle: Text(formatBytes(_fileSize)),
-                trailing: _uploading
-                    ? const SizedBox(
-                        width: 20,
-                        height: 20,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : (upload == null
-                          ? TextButton(
-                              onPressed: _pickFile,
-                              child: const Text('重新上传'),
-                            )
-                          : const Icon(
-                              Icons.check_circle,
-                              color: Color(0xFF43A047),
-                            )),
-              ),
-              if (_uploading) ...[
-                const SizedBox(height: 8),
-                LinearProgressIndicator(value: _progress),
-                const SizedBox(height: 4),
-                Text(
-                  _progress == null
-                      ? '上传中…'
-                      : '上传 ${formatPercent(_progress)}',
-                  style: Theme.of(context).textTheme.bodySmall,
+            const SizedBox(height: 10),
+            Wrap(
+              alignment: WrapAlignment.center,
+              spacing: 8,
+              children: [
+                FilledButton.icon(
+                  onPressed: _picking ? null : _pickFiles,
+                  icon: const Icon(Icons.attach_file),
+                  label: Text(_picking ? '正在选择…' : '选择文件'),
                 ),
               ],
-            ],
+            ),
           ],
         ),
       ),
     );
   }
 
+  Widget _pendingGroup(
+    BuildContext context,
+    String category,
+    List<_PendingFile> items,
+  ) {
+    final label = pendingCategoryLabel(category);
+    final group = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (final item in items) _pendingTile(context, item),
+      ],
+    );
+    if (category == 'invalid') {
+      return ExpansionTile(
+        tilePadding: EdgeInsets.zero,
+        childrenPadding: EdgeInsets.zero,
+        title: Text('$label · ${items.length}'),
+        subtitle: const Text('开始转换时忽略此分组'),
+        children: [group],
+      );
+    }
+    return Padding(
+      padding: const EdgeInsets.only(top: 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  '$label · ${items.length}',
+                  style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+              TextButton(
+                onPressed: () => _selectCategory(category),
+                child: const Text('全选本类'),
+              ),
+            ],
+          ),
+          group,
+        ],
+      ),
+    );
+  }
+
+  Widget _pendingTile(BuildContext context, _PendingFile item) {
+    final scheme = Theme.of(context).colorScheme;
+    final targetOptions = item.targets;
+    final missing = item.needsTarget;
+    return Container(
+      margin: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.fromLTRB(8, 8, 4, 8),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(
+          color: missing ? scheme.error : scheme.outlineVariant,
+          width: missing ? 1.5 : 1,
+        ),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Checkbox(
+            value: _selected.contains(item.id),
+            onChanged: item.canSelect && item.uploaded
+                ? (_) => _toggleSelected(item)
+                : null,
+          ),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  item.name,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontWeight: FontWeight.w500),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  '${formatBytes(item.size)} · ${pendingCategoryLabel(item.category)} · ${_statusLabel(item)}',
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: item.error != null ? scheme.error : scheme.onSurfaceVariant,
+                  ),
+                ),
+                if (item.duplicate)
+                  Text(
+                    '重复文件名；仍会保留并可分别转换',
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      color: scheme.tertiary,
+                    ),
+                  ),
+                if (item.error != null)
+                  Text(
+                    item.error!,
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      color: scheme.error,
+                    ),
+                  ),
+                if (item.canSelect && targetOptions.isNotEmpty)
+                  DropdownButton<String>(
+                    value: item.target,
+                    hint: const Text('选择目标格式'),
+                    isExpanded: true,
+                    items: targetOptions
+                        .map(
+                          (value) => DropdownMenuItem(
+                            value: value,
+                            child: Text(value.toUpperCase()),
+                          ),
+                        )
+                        .toList(),
+                    onChanged: (value) => _setTarget(item, value),
+                  )
+                else if (item.canSelect && item.uploaded)
+                  Text(
+                    '没有可用目标格式',
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      color: scheme.error,
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          IconButton(
+            tooltip: '移出待命区',
+            onPressed: () => _removePending(item),
+            icon: const Icon(Icons.close, size: 18),
+          ),
+        ],
+      ),
+    );
+  }
+
+  String _statusLabel(_PendingFile item) {
+    switch (item.status) {
+      case 'uploading':
+        return '上传中';
+      case 'uploaded':
+        return item.target == null ? '待选择目标格式' : '待转换';
+      case 'created':
+        return '已创建';
+      case 'invalid':
+        return '非法格式';
+      case 'failed':
+        return '失败';
+      default:
+        return item.status;
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
-    final upload = _upload;
     final minHeight = MediaQuery.sizeOf(context).height + 96;
     return ListView(
       controller: _scrollController,
@@ -692,122 +1023,8 @@ class _UploadScreenState extends State<UploadScreen> with RouteAware {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               _homeBrand(context),
-              SectionCard(
-                title: '选择课程资源',
-                child: _uploadArea(context, upload),
-              ),
-              if (upload != null)
-                SectionCard(
-                  title: '转换设置',
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Row(
-                        children: [
-                          Expanded(
-                            child: Text(
-                              'AI 推荐：${upload.recommendedFormats.join('、')}',
-                              style: Theme.of(context).textTheme.bodySmall,
-                            ),
-                          ),
-                          Text(
-                            upload.remainingQuota < 0
-                                ? '剩余配额 不限'
-                                : '剩余配额 ${upload.remainingQuota}',
-                            style: Theme.of(context).textTheme.bodySmall,
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 12),
-                      DropdownButtonFormField<String>(
-                        key: ValueKey('target-${_upload?.fileId}-$_target'),
-                        initialValue: _targets.contains(_target)
-                            ? _target
-                            : null,
-                        decoration: const InputDecoration(
-                          labelText: '目标格式',
-                          prefixIcon: Icon(Icons.swap_horiz),
-                        ),
-                        items: _targets
-                            .map(
-                              (format) => DropdownMenuItem(
-                                value: format,
-                                child: Text(format.toUpperCase()),
-                              ),
-                            )
-                            .toList(),
-                        onChanged: (value) {
-                          if (value == null) return;
-                          setState(() {
-                            _target = value;
-                            _params = defaultParamsFor(value);
-                          });
-                        },
-                      ),
-                      const SizedBox(height: 8),
-                      ..._buildParamFields(),
-                      const SizedBox(height: 8),
-                      FilledButton.icon(
-                        onPressed: _creating || _target == null
-                            ? null
-                            : _createTask,
-                        icon: _creating
-                            ? const SizedBox(
-                                width: 16,
-                                height: 16,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
-                                ),
-                              )
-                            : const Icon(Icons.play_arrow),
-                        label: Text(_creating ? '创建中…' : '创建转换任务'),
-                      ),
-                    ],
-                  ),
-                ),
-              if (_error != null)
-                Card(
-                  elevation: 0,
-                  color: Theme.of(context).colorScheme.errorContainer,
-                  child: Padding(
-                    padding: const EdgeInsets.all(12),
-                    child: Text(
-                      _error!,
-                      style: TextStyle(
-                        color: Theme.of(context).colorScheme.onErrorContainer,
-                      ),
-                    ),
-                  ),
-                ),
-              if (_created != null)
-                SectionCard(
-                  title: '任务已创建',
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      ListTile(
-                        contentPadding: EdgeInsets.zero,
-                        title: Text('任务 #${_created!.id}'),
-                        subtitle: Text(
-                          '${_created!.sourceFileName} → ${_created!.targetFormat.toUpperCase()}',
-                        ),
-                        trailing: StatusBadge(status: _created!.status),
-                      ),
-                      const SizedBox(height: 8),
-                      FilledButton.tonal(
-                        onPressed: () {
-                          Navigator.of(context).push(
-                            MaterialPageRoute(
-                              builder: (_) =>
-                                  TaskDetailScreen(taskId: _created!.id),
-                            ),
-                          );
-                        },
-                        child: const Text('查看任务详情'),
-                      ),
-                    ],
-                  ),
-                ),
+              _pendingSection(context),
+              const SizedBox(height: 12),
               KeyedSubtree(key: _formatKey, child: _formatDisclosure(context)),
             ],
           ),
@@ -815,71 +1032,18 @@ class _UploadScreenState extends State<UploadScreen> with RouteAware {
       ],
     );
   }
+}
 
-  List<Widget> _buildParamFields() {
-    final schema = paramSchemaFor(_target);
-    if (schema.isEmpty) return const [];
-    return schema.entries.map((entry) {
-      final key = entry.key;
-      final definition = entry.value;
-      final label = asString(definition['label'], key);
-      if (definition['type'] == 'enum') {
-        final options = asList(definition['enum'])
-            .map((item) => item.toString())
-            .toList();
-        final value = _params[key]?.toString() ?? asString(definition['default']);
-        return Padding(
-          padding: const EdgeInsets.only(bottom: 8),
-          child: DropdownButtonFormField<String>(
-            key: ValueKey('param-$key-$_target'),
-            initialValue: options.contains(value) ? value : null,
-            decoration: InputDecoration(labelText: label),
-            items: options
-                .map(
-                  (option) =>
-                      DropdownMenuItem(value: option, child: Text(option)),
-                )
-                .toList(),
-            onChanged: (value) {
-              if (value != null) setState(() => _params[key] = value);
-            },
-          ),
-        );
-      }
-      if (definition['type'] == 'integer') {
-        final min = asDouble(definition['min'], 0);
-        final max = asDouble(definition['max'], 100);
-        final value =
-            asInt(_params[key], asInt(definition['default'], 80))
-                .toDouble()
-                .clamp(min, max)
-                .toDouble();
-        return Padding(
-          padding: const EdgeInsets.only(bottom: 8),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text('$label：${value.round()}', style: Theme.of(context).textTheme.bodySmall),
-              Slider(
-                value: value,
-                min: min,
-                max: max,
-                divisions: (max - min).round().clamp(1, 100),
-                label: value.round().toString(),
-                onChanged: (v) => setState(() => _params[key] = v.round()),
-              ),
-            ],
-          ),
-        );
-      }
-      return Padding(
-        padding: const EdgeInsets.only(bottom: 8),
-        child: TextFormField(
-          initialValue: _params[key]?.toString(),
-          decoration: InputDecoration(labelText: label),
-          onChanged: (value) => _params[key] = value,
-        ),
-      );
-    }).toList();
-  }
+class _IncomingFile {
+  final String name;
+  final String? path;
+  final Uint8List? bytes;
+  final int size;
+
+  const _IncomingFile({
+    required this.name,
+    required this.path,
+    required this.bytes,
+    required this.size,
+  });
 }

@@ -20,4 +20,7 @@ class AppScope extends InheritedNotifier<AppSession> {
     assert(scope != null, 'AppScope 未挂载到 Widget 树');
     return scope!.notifier!;
   }
+
+  static AppSession? maybeRead(BuildContext context) =>
+      context.getInheritedWidgetOfExactType<AppScope>()?.notifier;
 }

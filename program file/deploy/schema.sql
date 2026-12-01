@@ -1,4 +1,4 @@
--- 校园课程资源格式适配与转换服务系统 - 数据库 DDL
+﻿-- 校园课程资源格式适配与转换服务系统 - 数据库 DDL
 -- 对应需求文档第 8 节"核心数据对象初步设计"
 
 CREATE DATABASE IF NOT EXISTS campus_convert DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
@@ -32,6 +32,15 @@ CREATE TABLE guest_session (
     INDEX idx_guest_pending (status, pending_delete_at)
 ) COMMENT '访客会话表';
 
+-- 任务批次（P3：批次只在开始转换时创建；旧任务 batch_id 为空）
+CREATE TABLE task_batch (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    user_id BIGINT NOT NULL,
+    name VARCHAR(80) NULL,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    INDEX idx_batch_user_created (user_id, created_at)
+) COMMENT '任务批次';
+
 -- 文件记录表（对应 File：id, user_id, original_name, storage_path, mime, size, hash, status, expire_at）
 CREATE TABLE file_record (
     id BIGINT AUTO_INCREMENT PRIMARY KEY,
@@ -54,6 +63,7 @@ CREATE TABLE convert_task (
     id BIGINT AUTO_INCREMENT PRIMARY KEY,
     user_id BIGINT NOT NULL,
     source_file_id BIGINT NOT NULL COMMENT '源文件',
+    batch_id BIGINT NULL COMMENT '任务批次',
     target_format VARCHAR(20) NOT NULL COMMENT '目标格式',
     params JSON COMMENT '转换参数（码率/清晰度/质量等）',
     status VARCHAR(20) NOT NULL DEFAULT 'PENDING_VALIDATE' COMMENT '任务状态机：PENDING_VALIDATE/VALIDATION_FAILED/QUEUED/CONVERTING/QC/SUCCESS/FAILED/RETRYABLE/DOWNLOADED/EXPIRED/DELETED/CANCELLED',
@@ -66,6 +76,7 @@ CREATE TABLE convert_task (
     started_at DATETIME COMMENT '开始转换时间',
     finished_at DATETIME COMMENT '完成时间',
     INDEX idx_user_status (user_id, status),
+    INDEX idx_batch (batch_id),
     INDEX idx_status_priority (status, priority),
     INDEX idx_created (created_at)
 ) COMMENT '转换任务表';
