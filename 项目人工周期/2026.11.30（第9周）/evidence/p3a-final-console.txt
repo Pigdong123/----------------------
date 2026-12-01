@@ -1,0 +1,5 @@
+tool: Chrome headless CDP, port 9345
+command: python %TEMP%\p3a_final_console.py
+captured_at: 2026-12-01T23:18:47Z
+hard_errors_or_warnings=0
+
