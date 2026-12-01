@@ -1,0 +1,8 @@
+﻿P3-A schema 双路径验证（2026-12-01）
+旧库迁移：
+- 对 campus_convert 执行 schema-v7-user-preferences.sql；SHOW COLUMNS 返回 preference_json text NULL。
+- schema-v6 已先执行；task_batch 存在，convert_task.batch_id 存在。
+全新库：
+- 剥离 schema.sql 的 CREATE DATABASE/USE 后导入临时库 campus_format_fresh2；导入 exit=0。
+- SHOW COLUMNS sys_user.preference_json = text NULL；SHOW TABLES task_batch；convert_task.batch_id = bigint NULL MUL。
+- 临时库 campus_format_fresh/campus_format_fresh2 已删除。

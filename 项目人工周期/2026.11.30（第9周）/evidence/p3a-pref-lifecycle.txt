@@ -1,0 +1,6 @@
+﻿P3-A 偏好生命周期（2026-12-01）
+- ensureGuest：加载游客默认（不调用后端）。
+- login：加载登录用户 `/auth/preferences`。
+- logout/_clearSession：resetForLogout，清空内存与 controller 缓存。
+- UploadScreen didChangeDependencies：按当前 session guest 状态 load；不假定 initState 游客。
+- controller 单测：游客内存、登录 load/save、保存失败保留会话值；Flutter CI 8/8。
