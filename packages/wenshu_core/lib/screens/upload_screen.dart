@@ -1,4 +1,4 @@
-import 'package:file_picker/file_picker.dart';
+﻿import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -171,7 +171,7 @@ class _UploadScreenState extends State<UploadScreen> with RouteAware {
         if (target != null) {
           Scrollable.ensureVisible(
             target,
-            duration: const Duration(milliseconds: 260),
+            duration: const Duration(milliseconds: 420),
             curve: Curves.easeOutCubic,
           );
         }
@@ -528,11 +528,11 @@ class _UploadScreenState extends State<UploadScreen> with RouteAware {
 
   Widget _formatDisclosure(BuildContext context) {
     return AnimatedSize(
-      duration: const Duration(milliseconds: 320),
+      duration: const Duration(milliseconds: 480),
       curve: Curves.easeOutCubic,
       alignment: Alignment.topCenter,
       child: AnimatedSwitcher(
-        duration: const Duration(milliseconds: 220),
+        duration: const Duration(milliseconds: 300),
         switchInCurve: Curves.easeOut,
         switchOutCurve: Curves.easeIn,
         layoutBuilder: (currentChild, previousChildren) => Stack(

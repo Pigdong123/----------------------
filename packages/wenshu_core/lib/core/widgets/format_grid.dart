@@ -1,4 +1,4 @@
-import 'package:material_ui/material_ui.dart';
+﻿import 'package:material_ui/material_ui.dart';
 
 import '../../models/models.dart';
 import '../utils/constants.dart';
@@ -64,9 +64,7 @@ class FormatGrid extends StatelessWidget {
                   ? 4
                   : width >= 700
                   ? 3
-                  : width >= 480
-                  ? 2
-                  : 1;
+                  : 2;
               const spacing = 8.0;
               final itemWidth =
                   (width - spacing * (columns - 1)) / columns;
@@ -79,10 +77,10 @@ class FormatGrid extends StatelessWidget {
                       width: itemWidth,
                       child: Padding(
                         padding: EdgeInsets.only(
-                          top: (i % columns) * 6.0,
+                          top: (i % columns).isOdd ? 12.0 : 0,
                         ),
                         child: FormatFadeIn(
-                          delayMs: i * 35,
+                          delayMs: (i ~/ columns) * 60 + (i % columns) * 20,
                           child: _FormatCard(
                             key: ValueKey(
                               'format-${options[i].sourceExt}-${options[i].targetExt}',
@@ -211,7 +209,7 @@ class FormatFadeIn extends StatelessWidget {
   Widget build(BuildContext context) {
     return TweenAnimationBuilder<double>(
       tween: Tween(begin: 0, end: 1),
-      duration: Duration(milliseconds: 300 + delayMs),
+      duration: Duration(milliseconds: 380 + delayMs),
       curve: Curves.easeOutCubic,
       builder: (context, value, child) => Opacity(
         opacity: value,
