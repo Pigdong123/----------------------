@@ -7,6 +7,7 @@ import '../core/platform/app_environment.dart';
 import '../core/state/app_scope.dart';
 import '../core/state/home_controller.dart';
 import '../core/state/home_route.dart';
+import '../core/state/pending_workspace_controller.dart';
 import '../core/utils/constants.dart';
 import '../core/utils/permissions.dart';
 import '../core/widgets/home_app_bar.dart';
@@ -201,71 +202,124 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     final wide = mode == HomeLayoutMode.rail;
     final body = Column(
       children: [
-        LimitsBanner(limits: _limits),
+        ValueListenableBuilder<int>(
+          valueListenable: PendingWorkspaceController.count,
+          builder: (context, pendingCount, _) {
+            if (_index == 0 && pendingCount > 0) {
+              return const SizedBox.shrink();
+            }
+            return LimitsBanner(limits: _limits);
+          },
+        ),
         Expanded(child: IndexedStack(index: _index, children: _pages)),
       ],
     );
 
     return Scaffold(
-      appBar: AppBar(
-        leadingWidth: homeEntryVisible(_index) ? 92 : 0,
-        leading: homeEntryVisible(_index)
-            ? const HomeEntryButton(compact: true)
-            : null,
-        title: Text(_index == 0 ? '$appName · ${_titles[_index]}' : _titles[_index]),
-        actions: [
-          IconButton(
-            tooltip: '环境信息',
-            onPressed: _showEnvironmentInfo,
-            icon: const Icon(Icons.info_outline, size: 20),
-          ),
-          IconButton(
-            tooltip: '通知',
-            onPressed: _openNotifications,
-            icon: const Icon(Icons.notifications_outlined),
-          ),
-        ],
-      ),
-      body: wide
-          ? Row(
-              children: [
-                NavigationRail(
-                  selectedIndex: _index,
-                  onDestinationSelected: _selectTab,
-                  labelType: NavigationRailLabelType.all,
-                  destinations: const [
-                    NavigationRailDestination(
-                      icon: Icon(Icons.home_outlined),
-                      selectedIcon: Icon(Icons.home),
-                      label: Text('首页'),
+      appBar: PreferredSize(
+        preferredSize: const Size.fromHeight(kToolbarHeight),
+        child: ValueListenableBuilder<int>(
+        valueListenable: PendingWorkspaceController.count,
+        builder: (context, pendingCount, _) {
+          final pendingActive = _index == 0 && pendingCount > 0;
+          return AppBar(
+            automaticallyImplyLeading: false,
+            leadingWidth: pendingActive
+                ? 0
+                : (homeEntryVisible(_index) ? 92 : 0),
+            leading: pendingActive
+                ? null
+                : (homeEntryVisible(_index)
+                      ? const HomeEntryButton(compact: true)
+                      : null),
+            title: pendingActive
+                ? null
+                : Text(
+                    _index == 0
+                        ? '$appName · ${_titles[_index]}'
+                        : _titles[_index],
+                  ),
+            actions: pendingActive
+                ? [
+                    Center(
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 6),
+                        child: Text(
+                          '$pendingCount 个',
+                          style: Theme.of(context).textTheme.bodySmall,
+                        ),
+                      ),
                     ),
-                    NavigationRailDestination(
-                      icon: Icon(Icons.list_alt_outlined),
-                      selectedIcon: Icon(Icons.list_alt),
-                      label: Text('任务'),
+                    IconButton(
+                      tooltip: '添加文件',
+                      onPressed: PendingWorkspaceController.addFile,
+                      icon: const Icon(Icons.add),
                     ),
-                    NavigationRailDestination(
-                      icon: Icon(Icons.folder_outlined),
-                      selectedIcon: Icon(Icons.folder),
-                      label: Text('文件'),
+                    IconButton(
+                      tooltip: '清空',
+                      onPressed: PendingWorkspaceController.clear,
+                      icon: const Icon(Icons.delete_outline),
                     ),
-                    NavigationRailDestination(
-                      icon: Icon(Icons.bolt_outlined),
-                      selectedIcon: Icon(Icons.bolt),
-                      label: Text('离线'),
+                  ]
+                : [
+                    IconButton(
+                      tooltip: '环境信息',
+                      onPressed: _showEnvironmentInfo,
+                      icon: const Icon(Icons.info_outline, size: 20),
                     ),
-                    NavigationRailDestination(
-                      icon: Icon(Icons.person_outline),
-                      selectedIcon: Icon(Icons.person),
-                      label: Text('我的'),
+                    IconButton(
+                      tooltip: '通知',
+                      onPressed: _openNotifications,
+                      icon: const Icon(Icons.notifications_outlined),
                     ),
                   ],
-                ),
-                const VerticalDivider(width: 1),
-                Expanded(child: body),
-              ],
-            )
-          : body,
+          );
+        },
+        ),
+      ),
+      body: Row(
+        children: [
+          SizedBox(
+            width: wide ? 80 : 0,
+            child: wide
+                ? NavigationRail(
+                    selectedIndex: _index,
+                    onDestinationSelected: _selectTab,
+                    labelType: NavigationRailLabelType.all,
+                    destinations: const [
+                      NavigationRailDestination(
+                        icon: Icon(Icons.home_outlined),
+                        selectedIcon: Icon(Icons.home),
+                        label: Text('首页'),
+                      ),
+                      NavigationRailDestination(
+                        icon: Icon(Icons.list_alt_outlined),
+                        selectedIcon: Icon(Icons.list_alt),
+                        label: Text('任务'),
+                      ),
+                      NavigationRailDestination(
+                        icon: Icon(Icons.folder_outlined),
+                        selectedIcon: Icon(Icons.folder),
+                        label: Text('文件'),
+                      ),
+                      NavigationRailDestination(
+                        icon: Icon(Icons.bolt_outlined),
+                        selectedIcon: Icon(Icons.bolt),
+                        label: Text('离线'),
+                      ),
+                      NavigationRailDestination(
+                        icon: Icon(Icons.person_outline),
+                        selectedIcon: Icon(Icons.person),
+                        label: Text('我的'),
+                      ),
+                    ],
+                  )
+                : null,
+          ),
+          if (wide) const VerticalDivider(width: 1) else const SizedBox.shrink(),
+          Expanded(child: body),
+        ],
+      ),
       bottomNavigationBar: wide
           ? null
           : NavigationBar(

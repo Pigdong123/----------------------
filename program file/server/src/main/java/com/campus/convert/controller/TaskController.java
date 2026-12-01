@@ -63,10 +63,14 @@ public class TaskController {
 
     @Operation(summary = "创建批次转换任务")
     @PostMapping("/batches")
-    public Result<BatchCreateResponse> createBatch(@Valid @RequestBody BatchCreateRequest request) {
+    public ResponseEntity<Result<BatchCreateResponse>> createBatch(@Valid @RequestBody BatchCreateRequest request) {
         BatchCreateResponse response = taskService.createBatch(request);
         auditLogService.record("CREATE_TASK_BATCH", "batch:" + response.getBatchId(), null);
-        return Result.ok(response);
+        if ("ALL_FAILED".equals(response.getStatus())) {
+            return ResponseEntity.status(422)
+                    .body(Result.of(422, "批次全部失败，未创建批次", response));
+        }
+        return ResponseEntity.ok(Result.ok(response));
     }
 
     @Operation(summary = "我的任务列表")

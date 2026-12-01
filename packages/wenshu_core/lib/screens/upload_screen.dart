@@ -6,6 +6,7 @@ import '../core/api/api_exception.dart';
 import '../core/state/app_route_observer.dart';
 import '../core/state/app_scope.dart';
 import '../core/state/home_controller.dart';
+import '../core/state/pending_workspace_controller.dart';
 import '../core/utils/constants.dart';
 import '../core/utils/formatters.dart';
 import '../core/utils/permissions.dart';
@@ -104,6 +105,13 @@ class _UploadScreenState extends State<UploadScreen> with RouteAware {
     );
     _scrollController.addListener(_onHomeScroll);
     HomeController.tabIndex.addListener(_onHomeTabChanged);
+    PendingWorkspaceController.register(
+      onAddFile: () {
+        _pickFiles();
+      },
+      onClear: _clearPending,
+    );
+    _syncPendingWorkspace();
     _loadFormats();
   }
 
@@ -130,6 +138,7 @@ class _UploadScreenState extends State<UploadScreen> with RouteAware {
   void dispose() {
     appRouteObserver.unsubscribe(this);
     HomeController.tabIndex.removeListener(_onHomeTabChanged);
+    PendingWorkspaceController.unregister();
     _webDrop.dispose();
     _scrollController.removeListener(_onHomeScroll);
     _scrollController.dispose();
@@ -138,6 +147,18 @@ class _UploadScreenState extends State<UploadScreen> with RouteAware {
 
   void _onHomeTabChanged() {
     _collapseFormats();
+  }
+
+  void _syncPendingWorkspace() {
+    PendingWorkspaceController.update(_pending.length);
+  }
+
+  void _clearPending() {
+    setState(() {
+      _pending.clear();
+      _selected.clear();
+    });
+    _syncPendingWorkspace();
   }
 
   void _collapseFormats() {
@@ -331,6 +352,7 @@ class _UploadScreenState extends State<UploadScreen> with RouteAware {
       _pending.addAll(additions);
       _error = null;
     });
+    _syncPendingWorkspace();
 
     for (final item in additions.where((item) => item.status == 'uploading')) {
       await _uploadPending(item);
@@ -445,6 +467,7 @@ class _UploadScreenState extends State<UploadScreen> with RouteAware {
       _pending.removeWhere((entry) => entry.id == item.id);
       _selected.remove(item.id);
     });
+    _syncPendingWorkspace();
   }
 
   Future<void> _startBatch() async {
@@ -695,10 +718,7 @@ class _UploadScreenState extends State<UploadScreen> with RouteAware {
         ),
         if (_pending.isNotEmpty)
           TextButton(
-            onPressed: () => setState(() {
-              _pending.clear();
-              _selected.clear();
-            }),
+            onPressed: _clearPending,
             child: const Text('清空'),
           ),
       ],
@@ -1011,6 +1031,14 @@ class _UploadScreenState extends State<UploadScreen> with RouteAware {
 
   @override
   Widget build(BuildContext context) {
+    if (_pending.isNotEmpty) {
+      return ListView(
+        controller: _scrollController,
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.all(16),
+        children: [_pendingSection(context)],
+      );
+    }
     final minHeight = MediaQuery.sizeOf(context).height + 96;
     return ListView(
       controller: _scrollController,
