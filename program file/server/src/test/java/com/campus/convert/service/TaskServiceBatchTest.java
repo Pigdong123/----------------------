@@ -41,6 +41,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
@@ -73,7 +74,7 @@ class TaskServiceBatchTest {
         ReflectionTestUtils.setField(service, "batchGuestMaxFiles", 100);
         ReflectionTestUtils.setField(service, "batchGuestMaxTotalSize", "200MB");
         ReflectionTestUtils.setField(service, "batchMemberMaxTotalSize", "500MB");
-        doAnswer(invocation -> {
+        lenient().doAnswer(invocation -> {
             TaskBatch batch = invocation.getArgument(0);
             batch.setId(10L);
             return 1;
@@ -92,7 +93,13 @@ class TaskServiceBatchTest {
         TaskResponse created = new TaskResponse();
         created.setId(100L);
         created.setStatus("QUEUED");
-        doReturn(created).when(service).create(any(TaskCreateRequest.class));
+        doAnswer(invocation -> {
+            TaskCreateRequest single = invocation.getArgument(0);
+            if ("pdf".equalsIgnoreCase(single.getTargetFormat())) {
+                throw new BizException(ResultCode.FORMAT_NOT_SUPPORTED, "不支持");
+            }
+            return created;
+        }).when(service).create(any(TaskCreateRequest.class));
         ConvertTask entity = new ConvertTask();
         entity.setId(100L);
         when(convertTaskMapper.selectById(100L)).thenReturn(entity);
