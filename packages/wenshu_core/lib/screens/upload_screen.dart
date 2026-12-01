@@ -13,6 +13,7 @@ import '../core/utils/formatters.dart';
 import '../core/utils/permissions.dart';
 import '../core/web/web_file_drop.dart';
 import '../core/widgets/common_widgets.dart';
+import '../core/widgets/file_basket_style.dart';
 import '../core/widgets/format_grid.dart';
 import '../core/widgets/format_preferences_dialog.dart';
 import '../models/models.dart';
@@ -86,6 +87,8 @@ class _UploadScreenState extends State<UploadScreen> with RouteAware {
   bool _picking = false;
   bool _startingBatch = false;
   bool _multiSelectMode = false;
+  final Set<String> _collapsedCategories = {'invalid'};
+  String? _hoveredId;
 
   FormatCatalog? _catalog;
   bool _formatsLoading = true;
@@ -462,7 +465,7 @@ class _UploadScreenState extends State<UploadScreen> with RouteAware {
 
   String? get _batchTargetBlockReason {
     final selected = _selectedItems;
-    if (selected.isEmpty) return '请选择待命项';
+    if (selected.isEmpty) return '请选择文件';
     if (selected.length != _selectedConvertible.length) {
       return '选中项包含不可转换文件，批量目标不可用';
     }
@@ -542,8 +545,8 @@ class _UploadScreenState extends State<UploadScreen> with RouteAware {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('批量删除待命项'),
-        content: Text('确定删除 ${selected.length} 个待命项？不会删除已创建的后端任务。'),
+        title: const Text('批量删除文件篮项'),
+        content: Text('确定删除 ${selected.length} 个文件篮项？不会删除已创建的后端任务。'),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, false),
@@ -816,55 +819,121 @@ class _UploadScreenState extends State<UploadScreen> with RouteAware {
   }
 
   Widget _pendingSection(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _dropBar(context),
+        const SizedBox(height: 8),
+        _fileBasket(context),
+        const SizedBox(height: 8),
+        _pendingControls(context),
+      ],
+    );
+  }
+
+  Widget _dropBar(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final guest = AppScope.maybeRead(context)?.isGuest ?? true;
+    final highlighted = _dragActive || _uploadHovered;
+    return MouseRegion(
+      cursor: SystemMouseCursors.basic,
+      onEnter: (_) => setState(() => _uploadHovered = true),
+      onExit: (_) => setState(() => _uploadHovered = false),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 150),
+        constraints: const BoxConstraints(minHeight: 64),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+        decoration: BoxDecoration(
+          color: _dragActive
+              ? scheme.primaryContainer.withValues(alpha: 0.65)
+              : highlighted
+              ? scheme.surfaceContainerHigh
+              : scheme.surfaceContainerHighest.withValues(alpha: 0.45),
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(
+            color: highlighted ? scheme.primary : scheme.outlineVariant,
+          ),
+        ),
+        child: Row(
+          children: [
+            Icon(
+              _dragActive
+                  ? Icons.file_download_outlined
+                  : Icons.drag_indicator,
+              color: highlighted ? scheme.primary : scheme.onSurfaceVariant,
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                _dragActive
+                    ? '松开即可加入文件篮'
+                    : '拖拽文件到此处，或选择文件',
+                style: Theme.of(context).textTheme.bodyMedium,
+              ),
+            ),
+            const SizedBox(width: 8),
+            FilledButton.icon(
+              onPressed: _picking ? null : _pickFiles,
+              icon: const Icon(Icons.attach_file, size: 18),
+              label: Text(_picking ? '选择中…' : '选择文件'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _fileBasket(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
     final groups = <String, List<_PendingFile>>{};
     for (final item in _pending) {
       groups.putIfAbsent(item.category, () => []).add(item);
     }
-    final uploaded = _pending
-        .where((item) => item.status == 'uploaded' && item.fileId != null)
-        .toList();
-    final missing = uploaded.where((item) => item.target == null).length;
-
-    return SectionCard(
-      title: '待命区',
-      actions: [
-        Text(
-          '${_pending.length} 个文件',
-          style: Theme.of(context).textTheme.bodySmall?.copyWith(
-            color: scheme.onSurfaceVariant,
-          ),
-        ),
-        if (_pending.isNotEmpty)
-          TextButton(
-            onPressed: () => _setMultiSelect(!_multiSelectMode),
-            child: Text(_multiSelectMode ? '退出多选' : '多选'),
-          ),
-        if (_pending.isNotEmpty)
-          TextButton(
-            onPressed: _clearPending,
-            child: const Text('清空'),
-          ),
-      ],
+    return Container(
+      key: const Key('file-basket'),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: scheme.primary, width: 2),
+        color: scheme.surface.withValues(alpha: 0.72),
+      ),
+      padding: const EdgeInsets.fromLTRB(10, 8, 10, 10),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          _dropZone(context),
-          const SizedBox(height: 10),
-          Text(
-            guest
-                ? '访客单次最多 100 个、总 200MB；单文件 ≤200MB'
-                : '登录用户不限数量、总 500MB；单文件 ≤200MB',
-            style: Theme.of(context).textTheme.bodySmall?.copyWith(
-              color: scheme.onSurfaceVariant,
-            ),
+          Row(
+            children: [
+              Icon(Icons.inventory_2_outlined, size: 18, color: scheme.primary),
+              const SizedBox(width: 6),
+              Text(
+                '文件篮',
+                style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              const SizedBox(width: 6),
+              Text(
+                '${_pending.length} 个',
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                  color: scheme.onSurfaceVariant,
+                ),
+              ),
+              const Spacer(),
+              if (_pending.isNotEmpty)
+                TextButton(
+                  onPressed: () => _setMultiSelect(!_multiSelectMode),
+                  child: Text(_multiSelectMode ? '退出多选' : '多选'),
+                ),
+              if (_pending.isNotEmpty)
+                TextButton(
+                  onPressed: _clearPending,
+                  child: const Text('清空'),
+                ),
+            ],
           ),
           if (_pending.isEmpty)
             Padding(
-              padding: const EdgeInsets.symmetric(vertical: 18),
+              padding: const EdgeInsets.symmetric(vertical: 16),
               child: Text(
-                '文件会先进入待命区；选择目标格式后再开始转换。',
+                '文件会先进入文件篮；选择目标格式后再开始转换。',
                 textAlign: TextAlign.center,
                 style: Theme.of(context).textTheme.bodySmall,
               ),
@@ -872,17 +941,40 @@ class _UploadScreenState extends State<UploadScreen> with RouteAware {
           for (final category in pendingCategoryOrder)
             if (groups[category] != null)
               _pendingGroup(context, category, groups[category]!),
-          const SizedBox(height: 10),
-          if (missing > 0)
-            Text(
-              '$missing 个有效文件尚未选择目标格式',
-              style: TextStyle(color: scheme.error),
-            ),
-          if (_error != null)
-            Padding(
-              padding: const EdgeInsets.only(top: 6),
-              child: Text(_error!, style: TextStyle(color: scheme.error)),
-            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _pendingControls(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final guest = AppScope.maybeRead(context)?.isGuest ?? true;
+    final uploaded = _pending
+        .where((item) => item.status == 'uploaded' && item.fileId != null)
+        .toList();
+    final missing = uploaded.where((item) => item.target == null).length;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          guest
+              ? '访客单次最多 100 个、总 200MB；单文件 ≤200MB'
+              : '登录用户不限数量、总 500MB；单文件 ≤200MB',
+          style: Theme.of(context).textTheme.bodySmall?.copyWith(
+            color: scheme.onSurfaceVariant,
+          ),
+        ),
+        if (missing > 0)
+          Text(
+            '$missing 个有效文件尚未选择目标格式',
+            style: TextStyle(color: scheme.error),
+          ),
+        if (_error != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 6),
+            child: Text(_error!, style: TextStyle(color: scheme.error)),
+          ),
+        if (_pending.isNotEmpty) ...[
           const SizedBox(height: 8),
           FilledButton.icon(
             onPressed: _startingBatch ? null : _startBatch,
@@ -896,7 +988,7 @@ class _UploadScreenState extends State<UploadScreen> with RouteAware {
             label: Text(_startingBatch ? '创建批次中…' : '开始转换'),
           ),
         ],
-      ),
+      ],
     );
   }
 
@@ -1000,103 +1092,94 @@ class _UploadScreenState extends State<UploadScreen> with RouteAware {
     );
   }
 
-  Widget _dropZone(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final highlighted = _dragActive || _uploadHovered;
-    return MouseRegion(
-      cursor: SystemMouseCursors.basic,
-      onEnter: (_) => setState(() => _uploadHovered = true),
-      onExit: (_) => setState(() => _uploadHovered = false),
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 160),
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          color: _dragActive
-              ? scheme.primaryContainer.withValues(alpha: 0.72)
-              : highlighted
-              ? scheme.surfaceContainerHigh
-              : scheme.surfaceContainerHighest.withValues(alpha: 0.55),
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(
-            color: highlighted ? scheme.primary : scheme.outlineVariant,
-            width: highlighted ? 2 : 1,
-          ),
-        ),
-        child: Column(
-          children: [
-            Icon(
-              _dragActive ? Icons.file_download_outlined : Icons.cloud_upload_outlined,
-              size: 38,
-              color: highlighted ? scheme.primary : scheme.onSurfaceVariant,
-            ),
-            const SizedBox(height: 6),
-            Text(
-              _dragActive ? '松开即可加入待命区' : '拖拽文件到此处，或选择文件',
-              textAlign: TextAlign.center,
-              style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              '支持多文件；非法格式会单独保留，不会创建任务。',
-              textAlign: TextAlign.center,
-              style: Theme.of(context).textTheme.bodySmall,
-            ),
-            const SizedBox(height: 10),
-            Wrap(
-              alignment: WrapAlignment.center,
-              spacing: 8,
-              children: [
-                FilledButton.icon(
-                  onPressed: _picking ? null : _pickFiles,
-                  icon: const Icon(Icons.attach_file),
-                  label: Text(_picking ? '正在选择…' : '选择文件'),
-                ),
-              ],
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
   Widget _pendingGroup(
     BuildContext context,
     String category,
     List<_PendingFile> items,
   ) {
+    final scheme = Theme.of(context).colorScheme;
     final label = pendingCategoryLabel(category);
-    final isInvalid = category == 'invalid';
-    final group = Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        for (final item in items) _pendingTile(context, item),
-      ],
-    );
-    return ExpansionTile(
-      key: ValueKey('pending-category-$category'),
-      initiallyExpanded: !isInvalid,
-      tilePadding: EdgeInsets.zero,
-      childrenPadding: EdgeInsets.zero,
-      title: Row(
+    final collapsed = _collapsedCategories.contains(category);
+    final color = FileBasketStyle.categoryColor(category);
+    return Container(
+      key: ValueKey('file-basket-category-$category'),
+      margin: const EdgeInsets.only(top: 8),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.08),
+        borderRadius: BorderRadius.circular(16),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Expanded(
-            child: Text(
-              '$label · ${items.length}',
-              style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                fontWeight: FontWeight.w600,
+          InkWell(
+            onTap: () => setState(() {
+              if (collapsed) {
+                _collapsedCategories.remove(category);
+              } else {
+                _collapsedCategories.add(category);
+              }
+            }),
+            child: Container(
+              constraints: const BoxConstraints(minHeight: 42),
+              padding: const EdgeInsets.fromLTRB(12, 4, 4, 4),
+              decoration: BoxDecoration(
+                color: FileBasketStyle.bandColor(category, scheme),
+                border: Border(
+                  bottom: BorderSide(color: color.withValues(alpha: 0.22)),
+                ),
+              ),
+              child: Row(
+                children: [
+                  Icon(
+                    FileBasketStyle.categoryIcon(category),
+                    size: 18,
+                    color: color,
+                  ),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Text(
+                      '$label · ${items.length}',
+                      style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                  TextButton(
+                    onPressed: () => _selectCategory(category),
+                    child: const Text('全选本类'),
+                  ),
+                  IconButton(
+                    tooltip: collapsed ? '展开类别' : '折叠类别',
+                    onPressed: () => setState(() {
+                      if (collapsed) {
+                        _collapsedCategories.remove(category);
+                      } else {
+                        _collapsedCategories.add(category);
+                      }
+                    }),
+                    icon: Icon(
+                      collapsed ? Icons.expand_more : Icons.expand_less,
+                    ),
+                  ),
+                ],
               ),
             ),
           ),
-          TextButton(
-            onPressed: () => _selectCategory(category),
-            child: const Text('全选本类'),
-          ),
+          if (!collapsed)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(10, 0, 4, 6),
+              child: Column(
+                children: [
+                  for (var i = 0; i < items.length; i++) ...[
+                    if (i > 0) Divider(height: 1, color: scheme.outlineVariant),
+                    _pendingTile(context, items[i]),
+                  ],
+                ],
+              ),
+            ),
         ],
       ),
-      subtitle: isInvalid ? const Text('开始转换时忽略此分组') : null,
-      children: [group],
     );
   }
 
@@ -1104,14 +1187,28 @@ class _UploadScreenState extends State<UploadScreen> with RouteAware {
     final scheme = Theme.of(context).colorScheme;
     final targetOptions = item.targets;
     final missing = item.needsTarget;
-    return Container(
-      margin: const EdgeInsets.only(bottom: 8),
-      padding: const EdgeInsets.fromLTRB(10, 6, 4, 6),
+    final selected = _selected.contains(item.id);
+    final hovering = _hoveredId == item.id;
+    final activeColor = missing
+        ? scheme.error
+        : selected
+        ? scheme.primary
+        : hovering
+        ? scheme.outline
+        : Colors.transparent;
+    return MouseRegion(
+      onEnter: (_) => setState(() => _hoveredId = item.id),
+      onExit: (_) => setState(() {
+        if (_hoveredId == item.id) _hoveredId = null;
+      }),
+      child: Container(
+      padding: const EdgeInsets.fromLTRB(6, 5, 2, 5),
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(18),
+        color: selected ? scheme.primary.withValues(alpha: 0.06) : null,
+        borderRadius: BorderRadius.circular(12),
         border: Border.all(
-          color: missing ? scheme.error : scheme.outlineVariant,
-          width: missing ? 1.5 : 1,
+          color: activeColor,
+          width: (missing || selected || hovering) ? 1.2 : 1,
         ),
       ),
       child: Row(
@@ -1179,11 +1276,12 @@ class _UploadScreenState extends State<UploadScreen> with RouteAware {
             ),
           ),
           IconButton(
-            tooltip: '移出待命区',
+            tooltip: '移出文件篮',
             onPressed: () => _removePending(item),
             icon: const Icon(Icons.close, size: 18),
           ),
         ],
+      ),
       ),
     );
   }
@@ -1208,7 +1306,6 @@ class _UploadScreenState extends State<UploadScreen> with RouteAware {
   @override
   Widget build(BuildContext context) {
     if (_pending.isNotEmpty) {
-      final scheme = Theme.of(context).colorScheme;
       final content = CustomScrollView(
         controller: _scrollController,
         physics: const AlwaysScrollableScrollPhysics(),
@@ -1217,13 +1314,7 @@ class _UploadScreenState extends State<UploadScreen> with RouteAware {
             padding: EdgeInsets.fromLTRB(16, 16, 16, _multiSelectMode ? 154 : 16),
             sliver: SliverFillRemaining(
               hasScrollBody: false,
-              child: Container(
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(20),
-                  border: Border.all(color: scheme.primary, width: 2),
-                ),
-                child: _pendingSection(context),
-              ),
+              child: _pendingSection(context),
             ),
           ),
         ],

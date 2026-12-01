@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../models/models.dart';
 import '../../services/auth_service.dart';
 import '../api/api_client.dart';
+import '../state/format_preferences_controller.dart';
 import '../utils/json_utils.dart';
 
 class AppSession extends ChangeNotifier {
@@ -66,6 +67,7 @@ class AppSession extends ChangeNotifier {
       }
       await prefs.setString(_kUser, jsonEncode(guest.toJson()));
       ApiClient.instance.configure(token: _token);
+      await FormatPreferencesController.instance.load(isGuest: true);
       notifyListeners();
     } catch (_) {
       // 访客创建失败：保留未登录状态，不阻断登录页
@@ -84,6 +86,7 @@ class AppSession extends ChangeNotifier {
     await prefs.setString(_kToken, _token!);
     await prefs.setString(_kUser, jsonEncode(response.user.toJson()));
     ApiClient.instance.configure(token: _token);
+    await FormatPreferencesController.instance.load(isGuest: false);
     notifyListeners();
   }
 
@@ -126,6 +129,7 @@ class AppSession extends ChangeNotifier {
   Future<void> _clearSession() async {
     _token = null;
     _user = null;
+    FormatPreferencesController.instance.resetForLogout();
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove(_kToken);
     await prefs.remove(_kUser);
