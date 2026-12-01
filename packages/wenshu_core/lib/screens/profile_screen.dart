@@ -154,7 +154,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
               ListTile(
                 contentPadding: EdgeInsets.zero,
                 leading: const Icon(Icons.tune),
-                title: const Text('同格式设置'),
+                title: const Text('设置'),
                 subtitle: Text(
                   session.isGuest ? '游客仅当前会话生效' : '保存到账号',
                 ),

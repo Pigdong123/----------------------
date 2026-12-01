@@ -13,7 +13,7 @@ Future<void> showFormatPreferencesDialog(BuildContext context) async {
   await showDialog<void>(
     context: context,
     builder: (dialogContext) => AlertDialog(
-      title: const Text('同格式设置'),
+      title: const Text('设置'),
       content: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 420),
         child: AnimatedBuilder(

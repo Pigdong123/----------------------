@@ -87,6 +87,8 @@ class _UploadScreenState extends State<UploadScreen> with RouteAware {
   bool _picking = false;
   bool _startingBatch = false;
   bool _multiSelectMode = false;
+  bool _basketVisible = false;
+  bool _highlightMissingTargets = false;
   final Set<String> _collapsedCategories = {'invalid'};
   String? _hoveredId;
 
@@ -111,6 +113,7 @@ class _UploadScreenState extends State<UploadScreen> with RouteAware {
     );
     _scrollController.addListener(_onHomeScroll);
     HomeController.tabIndex.addListener(_onHomeTabChanged);
+    FormatPreferencesController.instance.addListener(_onPreferencesChanged);
     PendingWorkspaceController.register(
       onAddFile: () {
         _pickFiles();
@@ -136,17 +139,30 @@ class _UploadScreenState extends State<UploadScreen> with RouteAware {
   @override
   void didPushNext() {
     _collapseFormats();
+    _hideEmptyBasketOnReenter();
   }
 
   @override
   void didPopNext() {
     _collapseFormats();
+    _hideEmptyBasketOnReenter();
+  }
+
+  void _onPreferencesChanged() {
+    if (mounted) setState(() {});
+  }
+
+  void _hideEmptyBasketOnReenter() {
+    if (_pending.isEmpty && _basketVisible) {
+      setState(() => _basketVisible = false);
+    }
   }
 
   @override
   void dispose() {
     appRouteObserver.unsubscribe(this);
     HomeController.tabIndex.removeListener(_onHomeTabChanged);
+    FormatPreferencesController.instance.removeListener(_onPreferencesChanged);
     PendingWorkspaceController.unregister();
     _webDrop.dispose();
     _scrollController.removeListener(_onHomeScroll);
@@ -156,6 +172,7 @@ class _UploadScreenState extends State<UploadScreen> with RouteAware {
 
   void _onHomeTabChanged() {
     _collapseFormats();
+    _hideEmptyBasketOnReenter();
   }
 
   void _syncPendingWorkspace() {
@@ -377,6 +394,7 @@ class _UploadScreenState extends State<UploadScreen> with RouteAware {
     if (!mounted) return;
     setState(() {
       _pending.addAll(additions);
+      if (additions.isNotEmpty) _basketVisible = true;
       _error = null;
     });
     _syncPendingWorkspace();
@@ -425,6 +443,11 @@ class _UploadScreenState extends State<UploadScreen> with RouteAware {
       item.target = target;
       item.error = null;
       _error = null;
+      if (_pending
+          .where((entry) => entry.status == 'uploaded')
+          .every((entry) => entry.target != null)) {
+        _highlightMissingTargets = false;
+      }
     });
   }
 
@@ -436,17 +459,6 @@ class _UploadScreenState extends State<UploadScreen> with RouteAware {
       } else {
         _selected.add(item.id);
         item.selected = true;
-      }
-    });
-  }
-
-  void _selectCategory(String category) {
-    setState(() {
-      for (final item in _pending) {
-        if (item.category == category) {
-          _selected.add(item.id);
-          item.selected = true;
-        }
       }
     });
   }
@@ -469,19 +481,7 @@ class _UploadScreenState extends State<UploadScreen> with RouteAware {
     if (selected.length != _selectedConvertible.length) {
       return '选中项包含不可转换文件，批量目标不可用';
     }
-    final exts = _selectedConvertible.map((item) => item.ext).toSet();
-    if (exts.length > 1) {
-      final prefs = FormatPreferencesController.instance.value;
-      final sameEnabledGroup = formatEquivalenceGroups.entries.any(
-        (entry) =>
-            prefs.enabledForGroup(entry.key) &&
-            exts.every(entry.value.contains),
-      );
-      if (!sameEnabledGroup) {
-        return '源格式不同；请先在“同格式设置”启用对应等价组';
-      }
-    }
-    if (_commonTargets.isEmpty) return '选中项没有公共目标格式';
+    if (_commonTargets.isEmpty) return '选中项没有共同有效目标格式';
     return null;
   }
 
@@ -569,6 +569,15 @@ class _UploadScreenState extends State<UploadScreen> with RouteAware {
     _syncPendingWorkspace();
   }
 
+  void _clearSelection() {
+    setState(() {
+      _selected.clear();
+      for (final item in _pending) {
+        item.selected = false;
+      }
+    });
+  }
+
   void _toggleSelectAll() {
     final all = _pending.isNotEmpty && _selected.length == _pending.length;
     setState(() {
@@ -600,7 +609,10 @@ class _UploadScreenState extends State<UploadScreen> with RouteAware {
         .toList();
     final missing = uploaded.where((item) => item.target == null).toList();
     if (missing.isNotEmpty) {
-      setState(() => _error = '请先为所有有效文件选择目标格式（${missing.length} 项未选）');
+      setState(() {
+        _highlightMissingTargets = true;
+        _error = '请先为所有有效文件选择目标格式（${missing.length} 项未选）';
+      });
       return;
     }
     if (uploaded.isEmpty) {
@@ -818,6 +830,63 @@ class _UploadScreenState extends State<UploadScreen> with RouteAware {
     );
   }
 
+  Widget _emptyHero(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final highlighted = _dragActive || _uploadHovered;
+    return MouseRegion(
+      cursor: SystemMouseCursors.basic,
+      onEnter: (_) => setState(() => _uploadHovered = true),
+      onExit: (_) => setState(() => _uploadHovered = false),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 150),
+        padding: const EdgeInsets.all(22),
+        decoration: BoxDecoration(
+          color: _dragActive
+              ? scheme.primaryContainer.withValues(alpha: 0.7)
+              : highlighted
+              ? scheme.surfaceContainerHigh
+              : scheme.surfaceContainerHighest.withValues(alpha: 0.5),
+          borderRadius: BorderRadius.circular(22),
+          border: Border.all(
+            color: highlighted ? scheme.primary : scheme.outlineVariant,
+            width: highlighted ? 2 : 1,
+          ),
+        ),
+        child: Column(
+          children: [
+            Icon(
+              _dragActive
+                  ? Icons.file_download_outlined
+                  : Icons.cloud_upload_outlined,
+              size: 48,
+              color: highlighted ? scheme.primary : scheme.onSurfaceVariant,
+            ),
+            const SizedBox(height: 10),
+            Text(
+              _dragActive ? '松开即可加入文件篮' : '拖拽文件到此处，或选择文件',
+              textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              '支持多文件；先进入文件篮，再选择目标格式。',
+              textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+            const SizedBox(height: 14),
+            FilledButton.icon(
+              onPressed: _picking ? null : _pickFiles,
+              icon: const Icon(Icons.attach_file),
+              label: Text(_picking ? '正在选择…' : '选择文件'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget _pendingSection(BuildContext context) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -882,12 +951,55 @@ class _UploadScreenState extends State<UploadScreen> with RouteAware {
     );
   }
 
+  List<({String key, String label, List<_PendingFile> items, bool invalid})>
+      _basketGroups() {
+    final prefs = FormatPreferencesController.instance.value;
+    final map = <String, List<_PendingFile>>{};
+    final labels = <String, String>{};
+    final invalid = <_PendingFile>[];
+    for (final item in _pending) {
+      if (item.invalid) {
+        invalid.add(item);
+        continue;
+      }
+      String? groupKey;
+      for (final entry in formatEquivalenceGroups.entries) {
+        if (prefs.enabledForGroup(entry.key) &&
+            entry.value.contains(item.ext)) {
+          groupKey = 'group:${entry.key}';
+          labels[groupKey] = entry.value.map((e) => e.toUpperCase()).join('/');
+          break;
+        }
+      }
+      final key = groupKey ?? 'ext:${item.ext}';
+      labels.putIfAbsent(key, () => item.ext.toUpperCase());
+      map.putIfAbsent(key, () => []).add(item);
+    }
+    final orderedKeys = <String>[];
+    for (final entry in formatEquivalenceGroups.entries) {
+      final key = 'group:${entry.key}';
+      if (map.containsKey(key)) orderedKeys.add(key);
+    }
+    final extKeys = map.keys.where((key) => key.startsWith('ext:')).toList()
+      ..sort();
+    orderedKeys.addAll(extKeys);
+    final result = [
+      for (final key in orderedKeys)
+        (key: key, label: labels[key] ?? key, items: map[key]!, invalid: false),
+      if (invalid.isNotEmpty)
+        (
+          key: 'invalid',
+          label: '非法格式',
+          items: invalid,
+          invalid: true,
+        ),
+    ];
+    return result;
+  }
+
   Widget _fileBasket(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final groups = <String, List<_PendingFile>>{};
-    for (final item in _pending) {
-      groups.putIfAbsent(item.category, () => []).add(item);
-    }
+    final groups = _basketGroups();
     return Container(
       key: const Key('file-basket'),
       decoration: BoxDecoration(
@@ -938,9 +1050,14 @@ class _UploadScreenState extends State<UploadScreen> with RouteAware {
                 style: Theme.of(context).textTheme.bodySmall,
               ),
             ),
-          for (final category in pendingCategoryOrder)
-            if (groups[category] != null)
-              _pendingGroup(context, category, groups[category]!),
+          for (final group in groups)
+            _pendingGroup(
+              context,
+              group.key,
+              group.label,
+              group.items,
+              group.invalid,
+            ),
         ],
       ),
     );
@@ -1021,6 +1138,11 @@ class _UploadScreenState extends State<UploadScreen> with RouteAware {
                           fontWeight: FontWeight.bold,
                         ),
                       ),
+                      TextButton(
+                        onPressed: _selected.isEmpty ? null : _clearSelection,
+                        style: TextButton.styleFrom(foregroundColor: foreground),
+                        child: const Text('取消选择'),
+                      ),
                       const Spacer(),
                       TextButton(
                         onPressed: _toggleSelectAll,
@@ -1050,7 +1172,7 @@ class _UploadScreenState extends State<UploadScreen> with RouteAware {
                               foreground.withValues(alpha: 0.75),
                         ),
                         icon: const Icon(Icons.checklist),
-                        label: const Text('批量目标格式'),
+                        label: const Text('目标格式'),
                       ),
                       FilledButton.icon(
                         onPressed: _selected.isEmpty ? null : _batchDelete,
@@ -1068,7 +1190,7 @@ class _UploadScreenState extends State<UploadScreen> with RouteAware {
                           side: BorderSide(color: foreground.withValues(alpha: 0.5)),
                         ),
                         icon: const Icon(Icons.tune),
-                        label: const Text('同格式设置'),
+                        label: const Text('设置'),
                       ),
                     ],
                   ),
@@ -1094,15 +1216,18 @@ class _UploadScreenState extends State<UploadScreen> with RouteAware {
 
   Widget _pendingGroup(
     BuildContext context,
-    String category,
+    String groupKey,
+    String groupLabel,
     List<_PendingFile> items,
+    bool invalid,
   ) {
     final scheme = Theme.of(context).colorScheme;
-    final label = pendingCategoryLabel(category);
-    final collapsed = _collapsedCategories.contains(category);
-    final color = FileBasketStyle.categoryColor(category);
+    final collapsed = _collapsedCategories.contains(groupKey);
+    final color = FileBasketStyle.groupColor(groupKey);
+    final allSelected =
+        items.isNotEmpty && items.every((item) => _selected.contains(item.id));
     return Container(
-      key: ValueKey('file-basket-category-$category'),
+      key: ValueKey('file-basket-category-$groupKey'),
       margin: const EdgeInsets.only(top: 8),
       decoration: BoxDecoration(
         color: color.withValues(alpha: 0.08),
@@ -1115,16 +1240,16 @@ class _UploadScreenState extends State<UploadScreen> with RouteAware {
           InkWell(
             onTap: () => setState(() {
               if (collapsed) {
-                _collapsedCategories.remove(category);
+                _collapsedCategories.remove(groupKey);
               } else {
-                _collapsedCategories.add(category);
+                _collapsedCategories.add(groupKey);
               }
             }),
             child: Container(
               constraints: const BoxConstraints(minHeight: 42),
               padding: const EdgeInsets.fromLTRB(12, 4, 4, 4),
               decoration: BoxDecoration(
-                color: FileBasketStyle.bandColor(category, scheme),
+                color: FileBasketStyle.bandColor(groupKey, scheme),
                 border: Border(
                   bottom: BorderSide(color: color.withValues(alpha: 0.22)),
                 ),
@@ -1132,30 +1257,30 @@ class _UploadScreenState extends State<UploadScreen> with RouteAware {
               child: Row(
                 children: [
                   Icon(
-                    FileBasketStyle.categoryIcon(category),
+                    invalid ? Icons.block_outlined : Icons.label_outline,
                     size: 18,
                     color: color,
                   ),
                   const SizedBox(width: 6),
                   Expanded(
                     child: Text(
-                      '$label · ${items.length}',
+                      '$groupLabel · ${items.length}',
                       style: Theme.of(context).textTheme.titleSmall?.copyWith(
                         fontWeight: FontWeight.w700,
                       ),
                     ),
                   ),
                   TextButton(
-                    onPressed: () => _selectCategory(category),
-                    child: const Text('全选本类'),
+                    onPressed: () => _toggleGroupSelection(groupKey, items),
+                    child: Text(allSelected ? '取消此格式' : '全选此格式'),
                   ),
                   IconButton(
-                    tooltip: collapsed ? '展开类别' : '折叠类别',
+                    tooltip: collapsed ? '展开分组' : '折叠分组',
                     onPressed: () => setState(() {
                       if (collapsed) {
-                        _collapsedCategories.remove(category);
+                        _collapsedCategories.remove(groupKey);
                       } else {
-                        _collapsedCategories.add(category);
+                        _collapsedCategories.add(groupKey);
                       }
                     }),
                     icon: Icon(
@@ -1183,10 +1308,31 @@ class _UploadScreenState extends State<UploadScreen> with RouteAware {
     );
   }
 
+  void _toggleGroupSelection(String groupKey, List<_PendingFile> items) {
+    if (!_multiSelectMode) {
+      _setMultiSelect(true);
+    }
+    final allSelected =
+        items.isNotEmpty && items.every((item) => _selected.contains(item.id));
+    setState(() {
+      if (allSelected) {
+        for (final item in items) {
+          _selected.remove(item.id);
+          item.selected = false;
+        }
+      } else {
+        for (final item in items) {
+          _selected.add(item.id);
+          item.selected = true;
+        }
+      }
+    });
+  }
+
   Widget _pendingTile(BuildContext context, _PendingFile item) {
     final scheme = Theme.of(context).colorScheme;
     final targetOptions = item.targets;
-    final missing = item.needsTarget;
+    final missing = item.needsTarget && _highlightMissingTargets;
     final selected = _selected.contains(item.id);
     final hovering = _hoveredId == item.id;
     final activeColor = missing
@@ -1339,7 +1485,7 @@ class _UploadScreenState extends State<UploadScreen> with RouteAware {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               _homeBrand(context),
-              _pendingSection(context),
+              _basketVisible ? _pendingSection(context) : _emptyHero(context),
               const SizedBox(height: 12),
               KeyedSubtree(key: _formatKey, child: _formatDisclosure(context)),
             ],

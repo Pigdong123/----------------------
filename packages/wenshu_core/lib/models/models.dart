@@ -496,10 +496,10 @@ const Map<String, List<String>> formatEquivalenceGroups = {
 };
 
 const Map<String, String> formatPreferenceGroupLabels = {
-  'jpgJpeg': 'jpg / jpeg',
-  'docDocx': 'doc / docx',
-  'pptPptx': 'ppt / pptx',
-  'tifTiff': 'tif / tiff',
+  'jpgJpeg': 'jpg=jpeg',
+  'docDocx': 'doc=docx',
+  'pptPptx': 'ppt=pptx',
+  'tifTiff': 'tif=tiff',
 };
 
 class BatchItemResult {
