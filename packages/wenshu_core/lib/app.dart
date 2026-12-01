@@ -4,6 +4,7 @@ import 'package:flutter_localizations/flutter_localizations.dart'
 import 'package:material_ui/material_ui.dart';
 
 import 'core/auth/session.dart';
+import 'core/state/app_route_observer.dart';
 import 'core/state/app_scope.dart';
 import 'core/theme/app_theme.dart';
 import 'screens/home_shell.dart';
@@ -35,6 +36,7 @@ class WenshuApp extends StatelessWidget {
               GlobalWidgetsLocalizations.delegate,
               GlobalCupertinoLocalizations.delegate,
             ],
+            navigatorObservers: [appRouteObserver],
             home: session.isLoggedIn ? const HomeShell() : const LoginScreen(),
           ),
         );

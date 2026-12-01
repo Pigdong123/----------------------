@@ -1,0 +1,7 @@
+tool: Chrome headless new, CDP Log/Runtime, port 9344
+command: python %TEMP%\p2_final_smoke.py
+captured_at: 2026-12-01T15:20:51Z
+checks: home, format expand, tasks tab, return home
+events:
+{"method": "Runtime.consoleAPICalled", "params": {"type": "debug", "args": [{"type": "string", "value": "Injecting <script> tag. Using callback."}], "executionContextId": 1, "timestamp": 1796138427377.484, "stackTrace": {"callFrames": [{"functionName": "_loadJSEntrypoint", "scriptId": "4", "url": "http://localhost:5173/flutter_bootstrap.js", "lineNumber": 0, "columnNumber": 3151}]}}}
+{"method": "Runtime.consoleAPICalled", "params": {"type": "debug", "args": [{"type": "string", "value": "Injecting <script> tag. Using callback."}], "executionContextId": 2, "timestamp": 1796138438285.158, "stackTrace": {"callFrames": [{"functionName": "_loadJSEntrypoint", "scriptId": "4", "url": "http://localhost:5173/flutter_bootstrap.js", "lineNumber": 0, "columnNumber": 3151}, {"functionName": "load", "scriptId": "4", "url": "http://localhost:5173/flutter_bootstrap.js", "lineNumber": 0, "columnNumber": 2678}, {"functionName": "load", "scriptId": "4", "url": "http://localhost:5173/flutter_bootstrap.js", "lineNumber": 34, "columnNumber": 2589}]}}}

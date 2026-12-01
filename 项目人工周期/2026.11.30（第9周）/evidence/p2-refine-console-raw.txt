@@ -1,0 +1,7 @@
+tool: Chrome headless new, CDP Log/Runtime/Console, port 9226
+command: python %TEMP%\p2_final_console.py
+captured_at: 2026-11-30T22:38:35Z
+interactions: load final build, expand formats, tasks tab, return home
+events:
+{"method": "Runtime.consoleAPICalled", "params": {"type": "debug", "args": [{"type": "string", "value": "Injecting <script> tag. Using callback."}], "executionContextId": 4, "timestamp": 1796077826414.837, "stackTrace": {"callFrames": [{"functionName": "_loadJSEntrypoint", "scriptId": "3", "url": "http://localhost:5173/flutter_bootstrap.js", "lineNumber": 0, "columnNumber": 3151}, {"functionName": "load", "scriptId": "3", "url": "http://localhost:5173/flutter_bootstrap.js", "lineNumber": 0, "columnNumber": 2678}, {"functionName": "load", "scriptId": "3", "url": "http://localhost:5173/flutter_bootstrap.js", "lineNumber": 34, "columnNumber": 2589}]}}}
+{"method": "Runtime.consoleAPICalled", "params": {"type": "debug", "args": [{"type": "string", "value": "Injecting <script> tag. Using callback."}], "executionContextId": 5, "timestamp": 1796078303234.819, "stackTrace": {"callFrames": [{"functionName": "_loadJSEntrypoint", "scriptId": "20", "url": "http://localhost:5173/flutter_bootstrap.js", "lineNumber": 0, "columnNumber": 3151}, {"functionName": "load", "scriptId": "20", "url": "http://localhost:5173/flutter_bootstrap.js", "lineNumber": 0, "columnNumber": 2678}, {"functionName": "load", "scriptId": "20", "url": "http://localhost:5173/flutter_bootstrap.js", "lineNumber": 34, "columnNumber": 2589}]}}}

@@ -1,0 +1,8 @@
+﻿captured_at=2026-12-01T06:39:07+08:00
+# git ls-remote origin refs/heads/main refs/heads/iter/p2-home-page refs/tags/stage-p1b-accepted
+96ae65fff9c1ab0663b8142ca0837480f4f39645	refs/heads/iter/p2-home-page
+8c8acea639bedaabc9f92b7cdfffac83f79f0668	refs/heads/main
+5ee0d86f36e9ff4debda08a3b914ead516b70a1f	refs/tags/stage-p1b-accepted
+# stage-p2-accepted (expected absent)
+
+# 说明：本快照对应 P2 精修代码 head 96ae65f；若随后有 docs-only 收口提交，最终分支 head 以新提交为准，本文件是前一提交快照。

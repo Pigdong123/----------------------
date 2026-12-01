@@ -1,0 +1,8 @@
+﻿P2 整改推送记录（2026-12-01）
+- 本地 push 输出：27c7b80..12416cf  iter/p2-home-page -> iter/p2-home-page
+- 代码 head：12416cf5ca007fb1eaa8f44f52fdaa5b21fe99ab
+- CI run 46533939204：8/8 success，head 12416cf
+- 本轮未 merge、未创建 stage-p2-accepted；P1-B tag 未改。
+- 后续 ls-remote 抓取尝试遇到 GitHub 连接重置；未以失败输出伪造 refs；最终 merge/tag 后重新抓取。
+
+- 追加 push：12416cf..651f4bc；CI 46535906347 8/8；head 651f4bc。

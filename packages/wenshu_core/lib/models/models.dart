@@ -379,6 +379,67 @@ class SystemLimits {
   );
 }
 
+class FormatOption {
+  final String sourceExt;
+  final String targetExt;
+  final String engine;
+  final String category;
+  final dynamic paramsSchema;
+  final bool available;
+
+  const FormatOption({
+    required this.sourceExt,
+    required this.targetExt,
+    required this.engine,
+    required this.category,
+    required this.available,
+    this.paramsSchema,
+  });
+
+  factory FormatOption.fromJson(Map<String, dynamic> json) => FormatOption(
+    sourceExt: asString(json['sourceExt']),
+    targetExt: asString(json['targetExt']),
+    engine: asString(json['engine']),
+    category: asString(json['category']),
+    paramsSchema: json['paramsSchema'],
+    available: asBool(json['available']),
+  );
+}
+
+class FormatCatalog {
+  final int total;
+  final List<FormatOption> formats;
+  final Map<String, List<FormatOption>> grouped;
+
+  const FormatCatalog({
+    required this.total,
+    required this.formats,
+    required this.grouped,
+  });
+
+  factory FormatCatalog.fromJson(Map<String, dynamic> json) {
+    final formats = asList(json['formats'])
+        .map((item) => FormatOption.fromJson(asMap(item)))
+        .toList();
+    final grouped = <String, List<FormatOption>>{};
+    asMap(json['grouped']).forEach((category, value) {
+      grouped[category] = asList(value)
+          .map((item) => FormatOption.fromJson(asMap(item)))
+          .toList();
+    });
+    if (grouped.isEmpty) {
+      for (final option in formats) {
+        grouped.putIfAbsent(option.category, () => []).add(option);
+      }
+    }
+    return FormatCatalog(
+      total: asInt(json['total'], formats.length),
+      formats: formats,
+      grouped: grouped,
+    );
+  }
+}
+
 class AuditLogEntry {
   final int id;
   final int? userId;

@@ -1,0 +1,8 @@
+﻿P2 功能/稳定性 smoke（2026-12-01，恢复环境后）
+- 后端 Docker：campus-format-mysql/redis healthy；app 8080、nginx 80 启动成功。
+- API 文档：http://localhost:8080/api/doc.html HTTP 200；guest 接口 code=200。
+- 预览：http://localhost:5173/ HTTP 200。
+- 浏览器：Chrome Headless 1440x900；首页 → 展开格式 → 任务 tab → 返回首页。
+- 截图：p2-final-smoke-home-1440.png、p2-final-smoke-expanded-1440.png、p2-final-smoke-tasks-1440.png、p2-final-smoke-return-1440.png。
+- 控制台：raw_events=2，error_or_warning=0（p2-final-smoke-console.txt、p2-final-smoke-summary.txt）。
+- 结论：P2 功能/稳定性通过；外观/动画手感不纳入本次通过条件，待用户模板后继续。

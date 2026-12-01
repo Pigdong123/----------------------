@@ -1,0 +1,12 @@
+P2 收口本地质量门（2026-12-01，head e37a231）
+- packages/wenshu_core flutter analyze：0 issues
+- packages/wenshu_core flutter test：16/16 All tests passed
+- web flutter analyze：0 issues
+- web flutter build web --release：成功（build/web）
+- android flutter analyze：0 issues
+- windows flutter analyze：0 issues
+- Chrome headless 控制台 error/warning：0（p2-close-console.txt）
+- 响应式宽度 1400/900/600/400：格式卡片 4/3/2/1 列（p2-close-formats-*.png）
+- 深链接 /#/tasks + 刷新：任务页，地址 ?tab=tasks（p2-close-route.txt）
+- CI run 46520369672：8/8 success（head e37a231）
+- 未验证：满队列弹窗、DownloadsScreen 隐藏外链的浏览器级验证（代码/单测覆盖，未构造满队列）

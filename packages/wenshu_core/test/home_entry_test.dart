@@ -1,3 +1,4 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -80,6 +81,47 @@ void main() {
     await tester.pumpAndSettle();
     expect(HomeController.tabIndex.value, 0);
     expect(find.text('tab-body'), findsOneWidget);
+  });
+
+  testWidgets('compact home entry has Semantics and no visual Tooltip', (
+    tester,
+  ) async {
+    final semantics = tester.ensureSemantics();
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          appBar: AppBar(leading: const HomeEntryButton(compact: true)),
+        ),
+      ),
+    );
+
+    expect(find.byType(Tooltip), findsNothing);
+    expect(find.bySemanticsLabel('返回首页'), findsOneWidget);
+    semantics.dispose();
+  });
+
+  testWidgets('home entry underlines on hover', (tester) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(
+          body: Center(child: HomeEntryButton()),
+        ),
+      ),
+    );
+
+    final gesture = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await gesture.addPointer(location: Offset.zero);
+    await tester.pump();
+    await gesture.moveTo(tester.getCenter(find.byType(HomeEntryButton)));
+    await tester.pump();
+
+    final text = tester.widget<Text>(find.text('文枢'));
+    expect(text.style?.decoration, TextDecoration.underline);
+
+    await gesture.moveTo(const Offset(400, 400));
+    await tester.pump();
+    final idleText = tester.widget<Text>(find.text('文枢'));
+    expect(idleText.style?.decoration, isNull);
   });
 
   testWidgets('BackButton still pops the pushed page', (tester) async {

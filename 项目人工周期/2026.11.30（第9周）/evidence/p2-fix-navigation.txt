@@ -1,0 +1,19 @@
+﻿P2 导航双端复现与修复（2026-12-01，Chrome Headless 158，Blink，Win32）
+
+旧逻辑断点 900px（实际浏览器复现，非旧截图推断）：
+- 800x900：底部 NavigationBar（p2-nav-before-800.png）
+- 760x900：底部 NavigationBar（p2-nav-before-760.png）
+- 700x900：底部 NavigationBar（p2-nav-before-700.png）
+
+修复后断点 720px：
+- 1440x900：左侧 NavigationRail
+- 900x900：左侧 NavigationRail（p2-fix-formats-900.png）
+- 800x900：左侧 NavigationRail（p2-nav-after-800.png）
+- 760x900：左侧 NavigationRail（p2-nav-after-760.png）
+- 700x900：底部 NavigationBar（p2-nav-after-700.png）
+- 600x900：底部 NavigationBar（p2-fix-formats-600.png / p2-fix-env-600.png）
+- 400x900：底部 NavigationBar（p2-fix-formats-400.png）
+
+环境信息入口（AppBar info 图标）实测：
+- 800x900：浏览器 Chrome Headless，引擎 Blink，平台 Win32，Web 视口 800x900，Flutter 视口 800x900，布局“左侧 NavigationRail”（p2-fix-env-800.png）
+- 600x900：浏览器 Chrome Headless，引擎 Blink，平台 Win32，Web 视口 600x900，布局“底部 NavigationBar”（p2-fix-env-600.png）

@@ -2,11 +2,15 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../core/layout/home_layout.dart';
+import '../core/platform/app_environment.dart';
 import '../core/state/app_scope.dart';
 import '../core/state/home_controller.dart';
+import '../core/state/home_route.dart';
 import '../core/utils/constants.dart';
 import '../core/utils/permissions.dart';
 import '../core/widgets/home_app_bar.dart';
+import '../core/widgets/limits_banner.dart';
 import '../models/models.dart';
 import '../services/system_service.dart';
 import 'files_screen.dart';
@@ -29,7 +33,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
   Timer? _limitsTimer;
   final SystemService _systemService = SystemService();
 
-  static const _titles = ['上传转换', '转换任务', '我的文件', '离线工具', '我的'];
+  static const _titles = ['首页', '转换任务', '我的文件', '离线工具', '我的'];
   static const _pages = [
     UploadScreen(),
     TaskListScreen(),
@@ -41,9 +45,17 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
   @override
   void initState() {
     super.initState();
+    final hash = homeRouteFragment();
+    _index = homeTabFromFragment(
+      hash.isNotEmpty
+          ? hash
+          : WidgetsBinding.instance.platformDispatcher.defaultRouteName,
+    );
+    HomeController.tabIndex.value = _index;
     WidgetsBinding.instance.addObserver(this);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       AppPermissions.ensureAndroidPermissions();
+      if (_index > 0) persistHomeRoute(_index);
     });
     _loadLimits();
     _limitsTimer = Timer.periodic(const Duration(seconds: 10), (_) {
@@ -64,12 +76,14 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     final target = HomeController.tabIndex.value;
     if (mounted && target != _index) {
       setState(() => _index = target);
+      persistHomeRoute(target);
     }
   }
 
   void _selectTab(int value) {
     HomeController.tabIndex.value = value;
     setState(() => _index = value);
+    persistHomeRoute(value);
   }
 
   @override
@@ -95,56 +109,116 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     }
   }
 
-  Widget _limitsBar() {
-    final limits = _limits;
-    if (limits == null) return const SizedBox.shrink();
-    final scheme = Theme.of(context).colorScheme;
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-      color: scheme.surfaceContainerHighest,
-      child: Row(
-        children: [
-          Icon(Icons.speed, size: 18, color: scheme.onSurfaceVariant),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Text(
-              '并发 ${limits.running}/${limits.roleLimit} · 排队 ${limits.queued}/${limits.redline}',
-              style: Theme.of(context).textTheme.bodySmall,
-            ),
-          ),
-          if (limits.queued >= limits.redline)
-            Text(
-              '可切离线端',
-              style: TextStyle(color: scheme.error, fontSize: 12),
-            ),
-        ],
-      ),
-    );
-  }
-
   void _openNotifications() {
     Navigator.of(context).push(
       MaterialPageRoute(builder: (_) => const NotificationsScreen()),
     );
   }
 
+  Widget _envRow(String label, String value) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 3),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(
+            width: 94,
+            child: Text(
+              label,
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ),
+          Expanded(
+            child: SelectableText(
+              value,
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _showEnvironmentInfo() {
+    final size = MediaQuery.sizeOf(context);
+    final env = loadAppEnvironment(width: size.width, height: size.height);
+    final mode = homeLayoutModeForWidth(size.width);
+    showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('环境信息'),
+        content: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 440),
+          child: SingleChildScrollView(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _envRow('浏览器', env.browser),
+                _envRow('引擎', env.engine),
+                _envRow('平台', env.platform),
+                _envRow('Web', env.isWeb ? '是' : '否'),
+                _envRow(
+                  'Web 视口',
+                  '${env.viewportWidth.round()} × ${env.viewportHeight.round()}',
+                ),
+                _envRow(
+                  'Flutter 视口',
+                  '${size.width.round()} × ${size.height.round()}',
+                ),
+                _envRow('像素比', env.devicePixelRatio.toStringAsFixed(2)),
+                _envRow('布局', homeLayoutLabel(mode)),
+                const SizedBox(height: 8),
+                Text(
+                  'User Agent',
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  env.userAgent,
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+              ],
+            ),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('关闭'),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    final wide = MediaQuery.sizeOf(context).width >= 900;
+    final mode = homeLayoutModeForWidth(MediaQuery.sizeOf(context).width);
+    final wide = mode == HomeLayoutMode.rail;
     final body = Column(
       children: [
-        _limitsBar(),
+        LimitsBanner(limits: _limits),
         Expanded(child: IndexedStack(index: _index, children: _pages)),
       ],
     );
 
     return Scaffold(
       appBar: AppBar(
-        leadingWidth: 92,
-        leading: const HomeEntryButton(compact: true),
+        leadingWidth: homeEntryVisible(_index) ? 92 : 0,
+        leading: homeEntryVisible(_index)
+            ? const HomeEntryButton(compact: true)
+            : null,
         title: Text(_index == 0 ? '$appName · ${_titles[_index]}' : _titles[_index]),
         actions: [
+          IconButton(
+            tooltip: '环境信息',
+            onPressed: _showEnvironmentInfo,
+            icon: const Icon(Icons.info_outline, size: 20),
+          ),
           IconButton(
             tooltip: '通知',
             onPressed: _openNotifications,
@@ -161,9 +235,9 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
                   labelType: NavigationRailLabelType.all,
                   destinations: const [
                     NavigationRailDestination(
-                      icon: Icon(Icons.upload_file_outlined),
-                      selectedIcon: Icon(Icons.upload_file),
-                      label: Text('上传'),
+                      icon: Icon(Icons.home_outlined),
+                      selectedIcon: Icon(Icons.home),
+                      label: Text('首页'),
                     ),
                     NavigationRailDestination(
                       icon: Icon(Icons.list_alt_outlined),
@@ -199,9 +273,9 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
               onDestinationSelected: _selectTab,
               destinations: const [
                 NavigationDestination(
-                  icon: Icon(Icons.upload_file_outlined),
-                  selectedIcon: Icon(Icons.upload_file),
-                  label: '上传',
+                  icon: Icon(Icons.home_outlined),
+                  selectedIcon: Icon(Icons.home),
+                  label: '首页',
                 ),
                 NavigationDestination(
                   icon: Icon(Icons.list_alt_outlined),
