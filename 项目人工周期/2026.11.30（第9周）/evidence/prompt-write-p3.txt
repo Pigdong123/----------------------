@@ -8,6 +8,13 @@ p3_b_present=True
 p3_c_present=True
 modification_section_present=True
 
-AFTER_SHA256 �� LF ��һ�����㣻ʵ���ļ�д��Ϊ CRLF��δ���޸���ʾ��.md��
+AFTER_SHA256 按 LF 归一化计算；实际文件写入为 CRLF。未再修改提示词.md。
 
-�û����ֱ���޸�����ʾ��.md��������ѡ/����/ͬ��ʽ/�Ӿ�ϸ������A �����޸ĸ��ļ������� prompt-write ����¼��ʷ A д�롣
+用户随后直接修改了提示词.md（新增多选/批量/同格式/视觉细化）；A 不再修改该文件，本轮 prompt-write 仅记录历史 A 写入。
+
+2026-12-02 重新读取（用户直接修改后）：
+SIZE=14903
+RAW_SHA256=d05b10b0755010aca4f379c6ca8ebda568646be05fda4ddc347c7f0139a45479
+LF_SHA256=15544e1d2606028c247d80ca70d51d9dac65ee7fe87b7673951d949597521096
+READ_AT=2026-12-02
+说明：用户直接修改，A 未修改；此前 12048/8496407C 已过期，不能作为当前证据。

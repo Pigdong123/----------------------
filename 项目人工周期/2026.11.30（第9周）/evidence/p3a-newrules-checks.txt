@@ -1,0 +1,7 @@
+﻿P3-A 交互修订自检（2026-12-02，代码 head 6a15810）
+- 空篮延迟隐藏：初始/切回/推入返回隐藏并恢复大拖拽；清空后仍显示空文件篮；再次添加显示紧凑条/文件篮。
+- 全选此格式：普通模式点击进入多选并选中；多选可切换。
+- 分组：默认精确后缀；启用 jpg=jpeg 后合并 JPG/JPEG；非法格式独立红组。
+- 菜单：目标格式、设置、取消选择；跨格式共同目标时按钮启用；批量删除始终可用。
+- 截图：p3a-empty-hidden-1440/600/400、p3a-groups-default-1440、p3a-fullselect-normal-1440、p3a-cancel-selection-1440、p3a-groups-merged-1440、p3a-empty-visible-1440、p3a-empty-hidden-return-1440、p3a-new-empty-hidden-600/400、p3a-new-groups-600/400、p3a-new-fullselect-600/400、p3a-new-settings2-1440、p3a-new-settings-toggle2-1440、p3a-new-groups-merged2-1440、p3a-common-target-menu-900。
+- 未验证：100/200MB 浏览器边界、队列满 UI、菜单独立 widget 测试、共同目标选项完整点击/无共同目标截图、登录浏览器完整回放。
