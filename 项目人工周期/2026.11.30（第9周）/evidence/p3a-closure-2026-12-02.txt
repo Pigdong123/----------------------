@@ -110,3 +110,19 @@ P3-A 收口验证记录（2026-12-02）
 - 指定任务 #121 已不存在，#122 存在；批次 8/10/12/13 已记录；三个测试身份共有 168 个现存文件记录。
 - 跨测试范围的共享源文件/产物引用均为 0；不按连续 ID 推测清理。
 - 后续仍待：提交并推送当前代码、新 head CI、按清单清理并复核、人工验收。P3-A 仍未验收；P3-B 未开始；未 merge/tag。
+
+十二、提交与新 head CI
+- 代码/测试/文档/本轮证据提交：158cd7a2f500b8b96c63404bc70e3af553a61327（feat(p3a): 完善文件篮交互与队列失败反馈）。
+- 已正常 push 到 origin/iter/p3-task-experience；未 force push、未 merge、未 tag。
+- Flutter run 46932240570：head 158cd7a，completed/success，8/8 jobs success。
+- 原始证据：ci-46932240570-run.json、ci-46932240570-jobs.json、ci-46932240570-summary.md。
+- Backend & Vue CI 没有当前 head 新 run：backend.yml 仅由 program file/** 和 workflow 自身触发，本提交未改这些路径。旧 46767507051 仍只证明历史 d158aa1，不冒充当前通过。
+
+十三、测试数据清理完成
+- 清理前主 app 恢复后产生 20 个测试产物，已在 before-cleanup 证据追加；最终范围为 3 个测试身份、21 个任务、4 个批次、188 个文件。
+- 物理文件：PATHS=188、DELETED=188、REJECTED=0；仅使用 file_record 实查路径并限制 /data/campus-format/files/* 前缀。
+- DB 事务：notification=22、feedback=0、task=21、batch=4、file=188、guest_session=1、audit=256、quota=3、user=3。
+- 清理后所有目标计数为 0；非测试 users/tasks/batches/files 的数量及 MD5 与清理前完全一致。
+- Redis campus:task:queue=0；主 app 运行；测试浏览器 localStorage.length=0，未创建新游客。
+- 完整记录：evidence/p3a-test-data-cleanup-2026-12-03.txt。
+- 当前交人工验收；P3-A 未确认前不进入 P3-B。动画/手感/视觉主观确认及 Android/Windows 真机交互仍需人工验收，CI 构建通过不等同真机 UI 回放。

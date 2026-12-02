@@ -65,3 +65,32 @@ file_record 总计：3+39+126=168 行。
 顺序：notification/feedback -> convert_task -> task_batch -> file_record -> guest_session -> audit_log -> quota -> sys_user。
 物理文件仅使用上述三个测试用户的 file_record.storage_path 实查结果；不使用递归目录删除，不碰其他用户、已有任务、共享文件。
 任务 #122 失败信息中出现的测试输出候选路径 /data/campus-format/files/output/e83c69d4005f409893010d036f9a7fe0.pdf 单独检查，若存在则仅删除该精确路径。
+
+九、主后端恢复后的产物增量（实际删除前必须纳入）
+主 app 恢复后，批次 #13 的现存 20 个 QUEUED 任务已完成，均为 SUCCESS；每个任务登记 1 个测试产物。最终预清理文件数由 168 增至 188，任务总数仍为 21，共享源文件/产物外部引用仍均为 0。
+新增 file_record：user_id=64，status=CONVERTED，id=610,611,612,613,614,615,616,617,618,619,620,621,622,623,624,625,626,627,628,629。
+任务与产物对应：
+180 -> 610 /data/campus-format/files/output/38f659d0888345a4a7f7a96e0f149bc4.pdf
+181 -> 611 /data/campus-format/files/output/2c9c18274f8840a39a0c36d0f47437a7.pdf
+206 -> 612 /data/campus-format/files/output/118823bef93941bf89820215f9d5460e.pdf
+207 -> 613 /data/campus-format/files/output/1aa244c146244b90b571df93d7b3c12a.pdf
+208 -> 614 /data/campus-format/files/output/af7402c9197f4b3eb3e0613d8789989e.pdf
+209 -> 615 /data/campus-format/files/output/5304c2700bcd4c43be37841e5488c273.pdf
+210 -> 616 /data/campus-format/files/output/b627e8380d74487580413996d5f96a7b.pdf
+211 -> 617 /data/campus-format/files/output/eb47520db9f5417ea511088addbd392a.pdf
+212 -> 618 /data/campus-format/files/output/df51011cec204dccbe621a1072fc719d.pdf
+213 -> 619 /data/campus-format/files/output/c1f1456030ed49a4800b49b36f94d47e.pdf
+214 -> 620 /data/campus-format/files/output/2e9af43f2e5d4736ac0732e18a2d24a0.pdf
+215 -> 621 /data/campus-format/files/output/e0e50dba24c14f378cad63f46d21000b.pdf
+216 -> 622 /data/campus-format/files/output/cc8a250891c94971a4ef683dc6ece0b0.pdf
+217 -> 623 /data/campus-format/files/output/86586a54e4974d0ab0e48429560a9a20.pdf
+218 -> 624 /data/campus-format/files/output/5b48c6e76a964435864d4f4456aa8cbd.pdf
+219 -> 625 /data/campus-format/files/output/594caba44205421795f5b4cc09363f52.pdf
+220 -> 626 /data/campus-format/files/output/4859e3ec90ce462cbbdfa1249b86998f.pdf
+221 -> 627 /data/campus-format/files/output/45a32f25ff784d7e91d66b1200b68bcd.pdf
+222 -> 628 /data/campus-format/files/output/ab3e7ee652174bbd89d0e25d9c6d3df8.pdf
+223 -> 629 /data/campus-format/files/output/230bf39776e44f4f8650147043c13e4b.pdf
+清理时 file_record 仍按 user_id IN (55,57,64) 实查，因此上述产物与源文件都包含且不会按 ID 区间误删。
+物理存储只读复核：数据库返回 PATHS=188，容器内逐路径检查 EXISTS=188，MISSING=0。
+任务 #122 输出候选 /data/campus-format/files/output/e83c69d4005f409893010d036f9a7fe0.pdf：不存在，不执行删除。
+非测试数据快照：other users=63，ID+username MD5=e0e42c348c467a71df7cad3192047fe3；other tasks=48，ID+user_id MD5=012960e01dc3cce87c650f22bb5b2070；other batches=5，ID+user_id MD5=6cfe917fc04e3dc4b84c28dae6a0a894；other files 且 id<=609 共 238，ID+user_id+storage_path MD5=1dc38bb96e3e069777025252f42c72ca。清理后用同口径复核。

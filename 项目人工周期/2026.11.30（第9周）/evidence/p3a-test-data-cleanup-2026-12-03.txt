@@ -1,0 +1,59 @@
+P3-A 测试数据清理记录
+日期：2026-12-03（Asia/Shanghai）
+代码 head：158cd7a2f500b8b96c63404bc70e3af553a61327
+前置 CI：Flutter 46932240570 completed/success，8/8 success
+清理前证据：p3a-test-data-before-cleanup.txt（含身份、批次、任务、文件 ID、产物增量、共享引用与非测试数据哈希）
+
+一、物理文件删除
+输入仅为 file_record.user_id IN (55,57,64) 逐行返回的 storage_path。
+路径前缀限制：/data/campus-format/files/*；不递归删除目录。
+结果：PATHS=188，DELETED=188，REJECTED=0。
+任务 #122 失败输出候选在清理前已不存在，未执行额外删除。
+
+二、数据库事务
+START TRANSACTION 后按依赖顺序删除并 COMMIT：
+DELETE_NOTIFICATION=22（初始 2 条；主 app 恢复后 20 个测试任务完成，新增 20 条测试通知）
+DELETE_FEEDBACK=0
+DELETE_TASK=21
+DELETE_BATCH=4
+DELETE_FILE=188
+DELETE_GUEST_SESSION=1
+DELETE_AUDIT=256
+DELETE_QUOTA=3
+DELETE_USER=3
+
+三、清理后数据库复核
+TARGET_USERS=0
+TARGET_TASKS=0（含指定 121/122/123）
+TARGET_BATCHES=0（含 8/10/12/13）
+TARGET_FILES=0
+TARGET_GUEST=0
+TARGET_AUDIT=0
+TARGET_QUOTA=0
+TARGET_NOTIFICATION=0（含指定 task_id 121/122/123）
+TARGET_FEEDBACK=0
+
+四、非测试数据保护复核
+other users=63，ID+username MD5=e0e42c348c467a71df7cad3192047fe3（与清理前一致）
+other tasks=48，ID+user_id MD5=012960e01dc3cce87c650f22bb5b2070（一致）
+other batches=5，ID+user_id MD5=6cfe917fc04e3dc4b84c28dae6a0a894（一致）
+other files 且 id<=609：238，ID+user_id+storage_path MD5=1dc38bb96e3e069777025252f42c72ca（一致）
+结论：未触碰真实用户、其他任务、其他批次及既有文件记录。
+
+五、存储与运行状态复核
+清理后物理文件总数=205。该数字不与非测试 file_record=238 直接作等值断言；既有记录包含历史过期/磁盘不一致情况，本轮未修改这些非测试记录，未对其作归因或补救。
+以下跨样本/首尾产物精确路径均为 ABSENT：
+- ec9dc925583f46759a3b79596b5aa8f2.docx（账号 55）
+- 968f7ee43bc740d0a86c6d596059ca38.docx（游客 57）
+- c912e391322b43888d6dc7e694d5f4d5.docx（真实 docx 样本）
+- d68e3126b2f64681bc88eddf72efcd5c.pptx（真实 pptx 样本）
+- fccb613cf94f4c40a2d0a6e255db92fc.png（真实 png 样本）
+- output/38f659d0888345a4a7f7a96e0f149bc4.pdf（任务 180 产物）
+- output/230bf39776e44f4f8650147043c13e4b.pdf（任务 223 产物）
+Redis campus:task:queue ZCARD=0，无测试任务队列残留。
+主 campus-format-app 保持运行；清理前鉴权实测 redline=200，临时测试容器不存在。
+测试浏览器 localStorage.clear() 后 localStorage.length=0；未刷新、未创建新游客。
+
+六、边界
+截图和创建时“100 成功”证据已保存，清理不影响复核。
+P3-A 仍待人工验收；P3-B 未开始；未 merge、未打 tag。
