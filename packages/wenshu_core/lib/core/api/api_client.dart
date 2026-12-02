@@ -175,7 +175,11 @@ class ApiClient {
         final intCode = code.toInt();
         if (intCode == 200) return body['data'];
         if (intCode == 401) onUnauthorized?.call();
-        throw ApiException(intCode, asString(body['message'], '请求失败'));
+        throw ApiException(
+          intCode,
+          asString(body['message'], '请求失败'),
+          data: body['data'],
+        );
       }
     }
     return body;
@@ -188,7 +192,11 @@ class ApiClient {
       if (code == 401 || error.response?.statusCode == 401) {
         onUnauthorized?.call();
       }
-      return ApiException(code, asString(data['message'], '请求失败'));
+      return ApiException(
+        code,
+        asString(data['message'], '请求失败'),
+        data: data['data'],
+      );
     }
     final status = error.response?.statusCode;
     if (status == 401) {

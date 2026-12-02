@@ -53,4 +53,31 @@ class FileBasketStyle {
         'invalid' => Icons.block_outlined,
         _ => Icons.category_outlined,
       };
+
+  /// 格式组图标：按组内第一个扩展名映射 Material 图标。
+  /// doc/docx 等相近格式复用；jpg/png 等图形重合的格式用同类基础图标区分细节。
+  static IconData groupIcon(String groupKey, String groupLabel) {
+    if (groupKey == 'invalid') return Icons.block_outlined;
+    final first = groupLabel.split('/').first.trim().toLowerCase();
+    return formatIcon(first);
+  }
+
+  static IconData formatIcon(String ext) => switch (ext.toLowerCase()) {
+        'pdf' => Icons.picture_as_pdf_outlined,
+        'doc' || 'docx' => Icons.description_outlined,
+        'ppt' || 'pptx' => Icons.slideshow_outlined,
+        'xls' || 'xlsx' || 'csv' => Icons.table_chart_outlined,
+        'txt' || 'md' => Icons.notes_outlined,
+        'jpg' || 'jpeg' => Icons.photo_outlined,
+        'png' => Icons.image_outlined,
+        'gif' => Icons.gif_box_outlined,
+        'webp' || 'bmp' => Icons.image_outlined,
+        'tif' || 'tiff' => Icons.photo_size_select_actual_outlined,
+        'mp3' || 'wav' || 'flac' || 'ogg' || 'm4a' || 'aac' =>
+          Icons.audiotrack_outlined,
+        'mp4' || 'mkv' || 'avi' || 'mov' || 'webm' => Icons.movie_outlined,
+        'srt' || 'vtt' || 'ass' => Icons.subtitles_outlined,
+        'zip' || 'rar' || '7z' => Icons.folder_zip_outlined,
+        _ => Icons.insert_drive_file_outlined,
+      };
 }

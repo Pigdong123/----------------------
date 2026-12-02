@@ -1,0 +1,112 @@
+P3-A 收口验证记录（2026-12-02）
+
+一、仓库状态（只读核对）
+- 分支：iter/p3-task-experience
+- HEAD：8041ab7（docs(p3a): 新交互与提示词哈希更正）
+- 代码 head：6a15810（test(p3a): 更新空文件篮初始状态断言）
+- main：420a7d7；stage-p2-accepted 未移动
+- 工作区：本轮新增/修改见“六、改动文件”；另有历史未跟踪截图，未删除、未纳入提交
+- 已有但非本轮改动：program file/web/vite.config.js 的 `host: true`（本轮未触碰）
+
+二、提示词核对
+- 当前 15845 bytes
+- raw SHA-256：802c13d63234472ccdb99a24116f94826a756478334c6b32f26bf50b14ee7545
+- LF 归一化 SHA-256：084a4492024ab04918862a788d91c67fe7cdf687e5e5a43964d55c22bb8730e0
+- 与自检第 17/18 节记录的 14903 bytes / d05b… / 15544… 不一致；以当前文件为准，本轮未修改提示词
+- 当前提示词已包含 P3-A 文件篮图标/排序规则与 P3-B 任务页规则
+
+三、CI 核实（只补证据，不使用旧 run 代替）
+- Flutter run 46774689948：head 6a15810，iter/p3-task-experience，status completed，conclusion success
+- jobs：8/8 success（analyze android/core/web/windows、test core、build apk/windows/web）
+- 原始证据：evidence/ci-46774689948-run.json、ci-46774689948-jobs.json、ci-46774689948-summary.md
+- 说明：该 run 对应 6a15810；本轮工作区改动尚未提交/推送，故新代码没有对应 CI run（未验证）
+
+四、本地检查
+- 工作目录：packages/wenshu_core
+- `flutter analyze`：No issues found
+- `flutter test`：45/45 All tests passed
+- 新增用例：file_basket_order_test.dart（图标映射、数量优先、共同目标相邻、常用度/名称稳定排序、非法组最后）；multi_select_menu_test.dart（共同目标可用、无共同目标禁用、空选禁用、回调）
+
+五、浏览器验证（web 构建，localhost:5173；CDP 9345）
+1) 格式组图标与排序（同一会话，1440 截图后缩放到 900/600/400）
+   - 截图：p3a-icons-sort-1440.png、p3a-icons-sort-900.png、p3a-icons-sort-600.png、p3a-icons-sort-400.png
+   - 文件顺序（语义树）：d.png、g.mp4、e.docx/f.docx、h.srt、a.pdf/b.pdf/c.pdf
+   - 观察：PNG/MP4/DOCX/SRT/PDF 组图标分别为 image/movie/description/subtitles/pdf；PDF 数量 3 排最后，DOCX 数量 2 在数量 1 组之后、在 PDF 之前，符合 70% 数量权重
+   - 注意：测试文件内容均为 1x1 PNG 字节，后端按内容识别为 png，所有 targets 均为 webp；因此该截图验证的是“同一邻接簇内的数量+常用度排序”，不构成跨目标邻接的真实样本（跨目标邻接由单测覆盖）
+2) 共同目标完整点击
+   - 输入：a.docx、b.pptx（ZIP 头，后端 ext 回落为文件名）
+   - 截图：p3a-common-target-pdf-900.png（弹窗仅 PDF）、p3a-common-target-pdf-applied-900.png（两项均设为 PDF，提示“批量赋值：成功 2，跳过 0”）
+3) 无共同目标禁用
+   - 输入：c.docx（targets=pdf）、d.png（targets=webp）
+   - 截图：p3a-no-common-target-disabled-final-900.png；目标格式按钮禁用，底部显示“选中项没有共同有效目标格式”
+4) 100 个边界
+   - 一次拖入 101 个 .pdf；第 101 个 d101.pdf 显示“失败 访客单次最多 100 个文件”
+   - 截图：p3a-limit-count-101b-900.png
+   - 说明：前 100 个因上传限流大量失败，但计数边界错误由第 101 个触发；未做“100 个全部上传成功”的完整回放
+5) 200MB 边界
+   - 单文件 201MB：截图 p3a-limit-single-201mb-900.png，提示超过单文件 200MB
+   - 两个 150MB：截图 p3a-limit-total-200mb-900.png，第二个触发总大小 200MB 上限
+   - 说明：通过浏览器内 File.size 覆盖构造，不产生真实 200MB 传输
+6) 队列满 UI
+   - 临时以 CAMPUS_QUEUE_REDLINE=1 启动 8080（同 compose 网络/卷），批次 2 个 docx→pdf
+   - 结果：第 1 个成功（任务 #122），第 2 个返回 1012；截图 p3a-queue-full-partial-dialog-900.png 显示“队列繁忙 / 部分任务因队列繁忙未创建 / 去离线页 / 知道了”
+   - 观察：全部失败批次返回 HTTP 422（code 422），前端只显示“批次全部失败，未创建批次”，不会进入 1012 队列弹窗；截图 p3a-queue-full-dialog-final-900.png
+   - 已恢复：删除临时容器，docker compose up -d app；/api/system/limits redline=200
+7) 登录用户完整回放
+   - 测试账号：p3areplayf6d40446（ID 55，学生，密码 P3aTest!2026）
+   - 浏览器内点击“我的”→“退出登录”→“退出”，进入登录页
+   - 在用户名/密码输入框逐字输入并回车登录；截图 p3a-ui-login-success-1440.png
+   - 刷新后仍为登录态；截图 p3a-ui-login-reload2-1440.png
+   - 设置 doc=docx：截图 p3a-login-replay-settings-toggled-1440.png；GET /api/auth/preferences 返回 true；刷新后设置弹窗仍开启：p3a-login-replay-settings-reload-final-1440.png
+
+六、改动文件（工作区，未提交）
+- M packages/wenshu_core/lib/core/widgets/file_basket_style.dart：新增 groupIcon/formatIcon
+- M packages/wenshu_core/lib/screens/upload_screen.dart：格式组图标接入；_basketGroups 接入排序与共同目标交集；多选菜单改为独立 widget
+- A packages/wenshu_core/lib/core/utils/file_basket_order.dart：排序纯函数与常用度表
+- A packages/wenshu_core/lib/core/widgets/multi_select_menu.dart：多选菜单独立 widget
+- A packages/wenshu_core/test/file_basket_order_test.dart
+- A packages/wenshu_core/test/multi_select_menu_test.dart
+- M 项目人工周期/2026.11.30（第9周）/阶段3A自检-待命区.md：头部代码 head 更正为 6a15810，追加第 19 节
+- A evidence/ci-46774689948-*.json/*.md、evidence/p3a-closure-2026-12-02.txt
+- A screenshots/p3a-icons-sort-*.png、p3a-common-target-pdf*.png、p3a-no-common-target-disabled-final-900.png、p3a-limit-*.png、p3a-queue-full-partial-dialog-900.png、p3a-ui-login-*.png 等
+- 未触碰 offline/plugin 文件、P4 冻结提交、提示词文件
+
+七、排序实现口径（需用户确认）
+- “常用度”采用静态表 formatCommonnessRank（pdf/docx/doc/pptx/xls/jpg/png/… 由高到低），未使用账号历史或服务端目录顺序
+- 组常用度取组内最常用扩展名；数量与常用度分别归一化后按 0.7/0.3 加权，升序；同分按常用度、再按组名
+- 邻接：目标格式集合有交集的组归入同一簇；簇按簇内最优组成绩排序；非法组固定最后
+- 若“常用度”应改为账号历史/服务端顺序，请指示，我再调整
+
+八、仍未验证 / 需用户确认
+- 新代码尚未提交/推送，因此没有对应 CI run（现有 46774689948 仅覆盖 6a15810）
+- 跨目标邻接的真实浏览器样本（当前只有单测）
+- 100 个全部上传成功的完整回放（仅验证第 101 个计数拦截）
+- 队列满“全部失败”分支不显示专用队列弹窗，只显示通用批次失败；是否需要改为识别 items[].errorCode=1012
+- 动画、手感、视觉主观确认仍需用户人工验收
+- 测试数据：账号 p3areplayf6d40446、任务 #121/#122、批次 #8/#10 及若干游客上传文件；是否需要清理请指示
+
+九、2026-12-03 已批准整改：队列全部失败
+- ApiException 新增结构化 data；ApiClient 在非 200 解包及 Dio 响应错误映射时保留 body.data。
+- BatchCreateResult 新增 tryParse、hasQueueFull、allQueueFull；allQueueFull 要求 created=0、items 非空、全部 !success && errorCode==1012。
+- UploadScreen 正常 200/PARTIAL 与 422 全失败共用逐项结果应用逻辑；全部 1012 时调用现有专用“队列繁忙”弹窗，含其他错误仍走通用失败。
+- 未修改后端 200/PARTIAL 与 422/ALL_FAILED 契约。
+- batch_result_test.dart 新增 5 项：422 数据保留/解析、全部 1012、部分 1012、非 1012 全部失败、无队列错误的部分成功。
+- 当前本地检查：flutter analyze 无问题；flutter test 50/50。
+
+十、当前代码构建的浏览器补验
+- redline=0：全部失败 422 且 items 全部 1012，专用队列弹窗出现；证据 p3a-queue-allfailed-fixed-900.png。
+- redline=1：200/PARTIAL 部分成功与 1012 同时存在，专用队列提示仍出现；证据 p3a-queue-partial-fixed-900.png。
+- 100 个有效 OOXML docx：上传 POST 200 计数=100；全选计数=100；开始转换显示“批次 #13：100 成功 / 0 失败”；证据 p3a-100-selected-900.png、p3a-100-started-900.png。
+- 第 101 个仍被“访客单次最多 100 个文件”拦截；证据 p3a-101-current-900.png。
+- 真实最小 OOXML docx/pptx 分别识别为 docx/pptx，共同目标菜单仅 PDF 且可应用；证据 p3a-cross-target-options-current-900.png、p3a-cross-target-applied-current-900.png。
+- 真实 docx/png 无共同目标，按钮禁用并显示原因；证据 p3a-no-common-current-900.png。
+- 文件由 zipfile 构造完整最小 OOXML 包；不宣称已由 Microsoft Office 验证可打开。
+
+十一、主环境与清理前盘点
+- 临时容器 campus-format-app-p3a-test 已删除；主 campus-format-app 已通过 docker compose up -d app 恢复。
+- 使用测试账号鉴权调用 /api/system/limits：HTTP 业务 code=200，redline=200；running=0，queued=68（队列含其他既有任务，未清理）。
+- 清理前只读清单：evidence/p3a-test-data-before-cleanup.txt。
+- 实查身份：账号 55 p3areplayf6d40446；批次 #8 所属游客 57；本轮游客 64。三者均限定为测试身份。
+- 指定任务 #121 已不存在，#122 存在；批次 8/10/12/13 已记录；三个测试身份共有 168 个现存文件记录。
+- 跨测试范围的共享源文件/产物引用均为 0；不按连续 ID 推测清理。
+- 后续仍待：提交并推送当前代码、新 head CI、按清单清理并复核、人工验收。P3-A 仍未验收；P3-B 未开始；未 merge/tag。

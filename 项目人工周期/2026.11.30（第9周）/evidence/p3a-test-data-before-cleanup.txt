@@ -1,0 +1,67 @@
+P3-A 测试数据清理前只读盘点
+日期：2026-12-03
+数据库：campus_convert（campus-format-mysql / MySQL 8.0）
+文件卷：deploy_file_storage -> /data/campus-format/files
+说明：本文件只记录只读 SELECT 结果，尚未执行清理；任务编号按数据库实查，不按截图连续编号推测。
+
+一、明确测试身份
+USER 55  p3areplayf6d40446                    STUDENT  created_at=2026-12-02 01:26:20
+USER 57  guest_346c75e4d3b24be096fa00eb37f8ea21 GUEST    created_at=2026-12-02 01:29:06  （批次 #8 所有者）
+USER 64  guest_0979733ad57d4e9489de74f81ca61b1a GUEST    created_at=2026-12-02 16:52:23  （本轮浏览器验证游客）
+
+二、访客会话
+GUEST_SESSION 52  user_id=64  token_id=10f11589-8657-4fc9-9bad-82e7a10a452c  status=ACTIVE
+created_at=2026-12-02 16:52:23  last_active_at=2026-12-02 17:04:55
+user_id=55/57 无 guest_session 记录。
+
+三、批次
+BATCH 8   user_id=57  created_at=2026-12-02 01:30:47
+BATCH 10  user_id=55  created_at=2026-12-02 01:34:45
+BATCH 12  user_id=64  created_at=2026-12-02 16:53:59
+BATCH 13  user_id=64  created_at=2026-12-02 16:56:38
+
+四、任务实查
+指定任务 #121：当前不存在。
+指定任务 #122：存在；user_id=55，source_file_id=400，result_file_id=NULL，batch_id=10，target=pdf，status=FAILED，created_at=2026-12-02 01:34:45。
+当前部分成功任务 #123：当前不存在；仍有 notification id=122,user_id=64,task_id=123 的孤立通知，将随 user_id=64 清理。
+批次 #8：当前无关联 convert_task。
+批次 #10：任务 ID = 122（共 1）。
+批次 #12：当前无关联 convert_task。
+批次 #13：任务 ID = 180,181,206,207,208,209,210,211,212,213,214,215,216,217,218,219,220,221,222,223（当前共 20；早期其余任务已被既有流程移除，不能据此否定截图中的创建时 100 成功结果）。
+上述 20 个任务均为 user_id=64、target=pdf、status=QUEUED、result_file_id=NULL。
+对应 source_file_id = 462,463,488,489,490,491,492,493,494,495,496,497,498,499,500,501,502,503,504,505。
+
+五、文件 ID 完整清单
+user_id=55：共 3；id=399,400,401。
+  399 q.docx   /data/campus-format/files/ec9dc925583f46759a3b79596b5aa8f2.docx
+  400 p1.docx  /data/campus-format/files/e83c69d4005f409893010d036f9a7fe0.docx
+  401 p2.docx  /data/campus-format/files/72ae4620077641718689070554dc810d.docx
+user_id=57：共 39；id=358,359,360,361,362,363,364,365,366,367,368,369,370,371,372,373,374,375,376,377,379,380,381,382,383,384,385,386,387,388,389,390,391,392,393,394,395,396,397。
+  原始文件名：queue.docx；c1.pdf 至 c19.pdf；d1.pdf 至 d19.pdf。
+  storage_path 均为 /data/campus-format/files/ 下由数据库逐行记录的独立路径；清理时按 user_id=57 实查路径，不按文件名或 ID 区间删除。
+user_id=64：共 126；id=402,404,462,463,488,489,490,491,492,493,494,495,496,497,498,499,500,501,502,503,504,505,506,507,508,509,510,511,512,513,514,515,516,517,518,519,520,521,522,523,524,525,526,527,528,529,530,531,532,533,534,535,536,537,538,539,540,541,542,543,544,545,546,547,548,549,550,551,552,553,554,555,556,557,558,559,560,561,562,563,564,565,566,567,568,569,570,571,572,573,574,575,576,577,578,579,580,581,582,583,584,585,586,587,588,589,590,591,592,593,594,595,596,597,598,599,600,601,602,603,604,605,606,607,608,609。
+  402 all-failed.docx；404 partial-2.docx；462/463/488-505 为现存 100 成功验证的源文件；506-605 为 extra-001.docx 至 extra-100.docx；606 real-course.docx；607 real-slides.pptx；608 real-course.docx；609 real-image.png。
+  storage_path 均为 /data/campus-format/files/ 下由数据库逐行记录的独立路径；清理时按 user_id=64 实查路径，不按文件名或 ID 区间删除。
+
+六、引用与其他关联（清理前）
+共享源文件检查：file_record.user_id IN (55,57,64) 且 convert_task.user_id NOT IN (55,57,64) => 0 行。
+共享产物检查：result_file_id 指向这些测试文件且任务属于其他用户 => 0 行。
+feedback：user_id IN (55,57,64) => 0 行；相关 task_id 的 feedback => 0 行。
+audit_log：user 55=5 行，user 57=41 行，user 64=210 行。
+notification：user 55=1 行（id=121,task_id=122），user 64=1 行（id=122,task_id=123），user 57=0 行。
+quota：user 55/57/64 各 1 行。
+guest_session：仅 user 64 的 id=52。
+file_record 总计：3+39+126=168 行。
+
+七、已保存的创建时截图证据
+全部失败/部分成功：p3a-queue-allfailed-fixed-900.png、p3a-queue-partial-fixed-900.png。
+100 全量：p3a-100-selected-900.png、p3a-100-started-900.png（创建时显示“批次 #13：100 成功 / 0 失败”）。
+第 101 个：p3a-101-current-900.png。
+真实跨目标：p3a-cross-target-options-current-900.png、p3a-cross-target-applied-current-900.png。
+无共同目标：p3a-no-common-current-900.png。
+
+八、拟执行清理边界（须先完成代码提交与新 CI）
+只清理 user_id IN (55,57,64) 的测试数据及其 168 个已登记物理文件，并删除批次 8/10/12/13。
+顺序：notification/feedback -> convert_task -> task_batch -> file_record -> guest_session -> audit_log -> quota -> sys_user。
+物理文件仅使用上述三个测试用户的 file_record.storage_path 实查结果；不使用递归目录删除，不碰其他用户、已有任务、共享文件。
+任务 #122 失败信息中出现的测试输出候选路径 /data/campus-format/files/output/e83c69d4005f409893010d036f9a7fe0.pdf 单独检查，若存在则仅删除该精确路径。

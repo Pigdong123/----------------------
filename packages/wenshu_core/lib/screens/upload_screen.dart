@@ -9,6 +9,7 @@ import '../core/state/format_preferences_controller.dart';
 import '../core/state/home_controller.dart';
 import '../core/state/pending_workspace_controller.dart';
 import '../core/utils/constants.dart';
+import '../core/utils/file_basket_order.dart';
 import '../core/utils/formatters.dart';
 import '../core/utils/permissions.dart';
 import '../core/web/web_file_drop.dart';
@@ -16,6 +17,7 @@ import '../core/widgets/common_widgets.dart';
 import '../core/widgets/file_basket_style.dart';
 import '../core/widgets/format_grid.dart';
 import '../core/widgets/format_preferences_dialog.dart';
+import '../core/widgets/multi_select_menu.dart';
 import '../models/models.dart';
 import '../services/file_service.dart';
 import '../services/format_catalog_service.dart';
@@ -637,38 +639,18 @@ class _UploadScreenState extends State<UploadScreen> with RouteAware {
         ],
       );
       if (!mounted) return;
-      final byId = {for (final item in result.items) item.clientItemId: item};
-      var queueFull = false;
-      setState(() {
-        for (final item in uploaded) {
-          final outcome = byId[item.id];
-          if (outcome == null) continue;
-          if (outcome.success) {
-            item
-              ..status = 'created'
-              ..error = outcome.taskId == null ? null : '任务 #${outcome.taskId}';
-          } else {
-            item
-              ..status = 'failed'
-              ..error = outcome.message ?? '创建失败';
-            if (outcome.errorCode == 1012) queueFull = true;
-          }
-        }
-        _selected.clear();
-        for (final item in _pending) {
-          item.selected = false;
-        }
-      });
-      showSnack(
-        context,
-        result.batchId == null
-            ? '批次未创建：${result.created} 成功 / ${result.failed} 失败'
-            : '批次 #${result.batchId}：${result.created} 成功 / ${result.failed} 失败',
-      );
-      if (queueFull) _showQueueFull('部分任务因队列繁忙未创建');
+      _applyBatchResult(uploaded, result);
+      _showBatchSnack(result);
+      if (result.hasQueueFull) _showQueueFull('部分任务因队列繁忙未创建');
     } on ApiException catch (error) {
+      final result = BatchCreateResult.tryParse(error.data);
       if (error.code == 1012) {
         await _showQueueFull(error.message);
+      } else if (result != null && result.allQueueFull) {
+        if (!mounted) return;
+        _applyBatchResult(uploaded, result);
+        _showBatchSnack(result);
+        await _showQueueFull('批次任务因队列繁忙未创建');
       } else if (mounted) {
         setState(() => _error = error.message);
       }
@@ -677,6 +659,41 @@ class _UploadScreenState extends State<UploadScreen> with RouteAware {
     } finally {
       if (mounted) setState(() => _startingBatch = false);
     }
+  }
+
+  void _applyBatchResult(
+    List<_PendingFile> uploaded,
+    BatchCreateResult result,
+  ) {
+    final byId = {for (final item in result.items) item.clientItemId: item};
+    setState(() {
+      for (final item in uploaded) {
+        final outcome = byId[item.id];
+        if (outcome == null) continue;
+        if (outcome.success) {
+          item
+            ..status = 'created'
+            ..error = outcome.taskId == null ? null : '任务 #${outcome.taskId}';
+        } else {
+          item
+            ..status = 'failed'
+            ..error = outcome.message ?? '创建失败';
+        }
+      }
+      _selected.clear();
+      for (final item in _pending) {
+        item.selected = false;
+      }
+    });
+  }
+
+  void _showBatchSnack(BatchCreateResult result) {
+    showSnack(
+      context,
+      result.batchId == null
+          ? '批次未创建：${result.created} 成功 / ${result.failed} 失败'
+          : '批次 #${result.batchId}：${result.created} 成功 / ${result.failed} 失败',
+    );
   }
 
   Future<void> _showQueueFull(String message) async {
@@ -956,6 +973,7 @@ class _UploadScreenState extends State<UploadScreen> with RouteAware {
     final prefs = FormatPreferencesController.instance.value;
     final map = <String, List<_PendingFile>>{};
     final labels = <String, String>{};
+    final exts = <String, Set<String>>{};
     final invalid = <_PendingFile>[];
     for (final item in _pending) {
       if (item.invalid) {
@@ -974,18 +992,34 @@ class _UploadScreenState extends State<UploadScreen> with RouteAware {
       final key = groupKey ?? 'ext:${item.ext}';
       labels.putIfAbsent(key, () => item.ext.toUpperCase());
       map.putIfAbsent(key, () => []).add(item);
+      exts.putIfAbsent(key, () => <String>{}).add(item.ext.toLowerCase());
     }
-    final orderedKeys = <String>[];
+    final baseKeys = <String>[];
     for (final entry in formatEquivalenceGroups.entries) {
       final key = 'group:${entry.key}';
-      if (map.containsKey(key)) orderedKeys.add(key);
+      if (map.containsKey(key)) baseKeys.add(key);
     }
     final extKeys = map.keys.where((key) => key.startsWith('ext:')).toList()
       ..sort();
-    orderedKeys.addAll(extKeys);
-    final result = [
-      for (final key in orderedKeys)
-        (key: key, label: labels[key] ?? key, items: map[key]!, invalid: false),
+    baseKeys.addAll(extKeys);
+    final ordered = orderBasketGroups([
+      for (final key in baseKeys)
+        BasketGroupInput(
+          key: key,
+          label: labels[key] ?? key,
+          count: map[key]!.length,
+          exts: exts[key] ?? const <String>{},
+          targets: _groupTargets(map[key]!),
+        ),
+    ]);
+    return [
+      for (final group in ordered)
+        (
+          key: group.key,
+          label: group.label,
+          items: map[group.key]!,
+          invalid: false,
+        ),
       if (invalid.isNotEmpty)
         (
           key: 'invalid',
@@ -994,6 +1028,14 @@ class _UploadScreenState extends State<UploadScreen> with RouteAware {
           invalid: true,
         ),
     ];
+  }
+
+  Set<String> _groupTargets(List<_PendingFile> items) {
+    if (items.isEmpty) return const <String>{};
+    var result = items.first.targets.toSet();
+    for (final item in items.skip(1)) {
+      result = result.intersection(item.targets.toSet());
+    }
     return result;
   }
 
@@ -1110,107 +1152,16 @@ class _UploadScreenState extends State<UploadScreen> with RouteAware {
   }
 
   Widget _multiMenu(BuildContext context) {
-    return AnimatedBuilder(
-      animation: FormatPreferencesController.instance,
-      builder: (context, _) {
-        final scheme = Theme.of(context).colorScheme;
-        final reason = _batchTargetBlockReason;
-        final allSelected =
-            _pending.isNotEmpty && _selected.length == _pending.length;
-        final foreground = scheme.onInverseSurface;
-        return Material(
-          color: scheme.inverseSurface,
-          elevation: 12,
-          child: SafeArea(
-            top: false,
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(14, 8, 14, 8),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Row(
-                    children: [
-                      Text(
-                        '已选 ${_selected.length} 项',
-                        style: TextStyle(
-                          color: foreground,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                      TextButton(
-                        onPressed: _selected.isEmpty ? null : _clearSelection,
-                        style: TextButton.styleFrom(foregroundColor: foreground),
-                        child: const Text('取消选择'),
-                      ),
-                      const Spacer(),
-                      TextButton(
-                        onPressed: _toggleSelectAll,
-                        style: TextButton.styleFrom(foregroundColor: foreground),
-                        child: Text(allSelected ? '取消全选' : '全选'),
-                      ),
-                      IconButton(
-                        tooltip: '退出多选',
-                        onPressed: () => _setMultiSelect(false),
-                        color: foreground,
-                        icon: const Icon(Icons.close),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 4),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 6,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    children: [
-                      FilledButton.tonalIcon(
-                        onPressed: reason == null ? _chooseBatchTarget : null,
-                        style: FilledButton.styleFrom(
-                          disabledBackgroundColor:
-                              foreground.withValues(alpha: 0.14),
-                          disabledForegroundColor:
-                              foreground.withValues(alpha: 0.75),
-                        ),
-                        icon: const Icon(Icons.checklist),
-                        label: const Text('目标格式'),
-                      ),
-                      FilledButton.icon(
-                        onPressed: _selected.isEmpty ? null : _batchDelete,
-                        style: FilledButton.styleFrom(
-                          backgroundColor: scheme.error,
-                          foregroundColor: scheme.onError,
-                        ),
-                        icon: const Icon(Icons.delete_outline),
-                        label: const Text('批量删除'),
-                      ),
-                      OutlinedButton.icon(
-                        onPressed: () => showFormatPreferencesDialog(context),
-                        style: OutlinedButton.styleFrom(
-                          foregroundColor: foreground,
-                          side: BorderSide(color: foreground.withValues(alpha: 0.5)),
-                        ),
-                        icon: const Icon(Icons.tune),
-                        label: const Text('设置'),
-                      ),
-                    ],
-                  ),
-                  if (reason != null)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 6),
-                      child: Text(
-                        reason,
-                        style: TextStyle(
-                          color: scheme.errorContainer,
-                          fontSize: 12,
-                        ),
-                      ),
-                    ),
-                ],
-              ),
-            ),
-          ),
-        );
-      },
+    return MultiSelectMenu(
+      selectedCount: _selected.length,
+      allSelected: _pending.isNotEmpty && _selected.length == _pending.length,
+      targetBlockReason: _batchTargetBlockReason,
+      onClearSelection: _clearSelection,
+      onToggleAll: _toggleSelectAll,
+      onExit: () => _setMultiSelect(false),
+      onChooseTarget: _chooseBatchTarget,
+      onDelete: _batchDelete,
+      onSettings: () => showFormatPreferencesDialog(context),
     );
   }
 
@@ -1257,7 +1208,7 @@ class _UploadScreenState extends State<UploadScreen> with RouteAware {
               child: Row(
                 children: [
                   Icon(
-                    invalid ? Icons.block_outlined : Icons.label_outline,
+                    FileBasketStyle.groupIcon(groupKey, groupLabel),
                     size: 18,
                     color: color,
                   ),

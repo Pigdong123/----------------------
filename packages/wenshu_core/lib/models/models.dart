@@ -564,6 +564,23 @@ class BatchCreateResult {
             .map((item) => BatchItemResult.fromJson(asMap(item)))
             .toList(),
       );
+
+  static BatchCreateResult? tryParse(dynamic data) {
+    if (data is Map<String, dynamic>) return BatchCreateResult.fromJson(data);
+    if (data is Map) {
+      return BatchCreateResult.fromJson(Map<String, dynamic>.from(data));
+    }
+    return null;
+  }
+
+  bool get hasQueueFull => items.any(
+    (item) => !item.success && item.errorCode == 1012,
+  );
+
+  bool get allQueueFull =>
+      created == 0 &&
+      items.isNotEmpty &&
+      items.every((item) => !item.success && item.errorCode == 1012);
 }
 
 class AuditLogEntry {
