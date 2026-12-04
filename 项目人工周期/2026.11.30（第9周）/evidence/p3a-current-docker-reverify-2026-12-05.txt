@@ -1,0 +1,133 @@
+P3-A 当前 Docker 环境复核
+日期：2026-12-05（Asia/Shanghai）
+分支：iter/p3-task-experience
+工作区 HEAD：8a553ba59dfef62203af7f70b373d692de8965b2
+P3-A 代码提交：158cd7a2f500b8b96c63404bc70e3af553a61327
+
+一、工作区 BOM 恢复
+只读差异确认：
+- upload_screen.dart：工作区开头 6 个 BOM，HEAD 开头 1 个 BOM；删除多余 BOM 后其余内容一致。
+- 阶段3A自检-待命区.md：工作区开头 6 个 BOM，HEAD 开头 1 个 BOM；删除多余 BOM 后其余内容一致。
+执行：git restore --source=HEAD --worktree -- upload_screen.dart 阶段3A自检-待命区.md
+恢复后字节核对：两个文件 CURRENT_BOM_COUNT=1、HEAD_BOM_COUNT=1。
+过滤后工作区 hash 与 HEAD blob：
+- upload_screen.dart：c6328ace2ea2922ada388d207887cf805c3a0e3b，一致。
+- 阶段3A自检-待命区.md：eb4e0ee2f710080387bb0bee0dcf1f72c257cee5，一致。
+- api_client.dart：16d6d1a309ec28b8edcd8499976d0ca587f5d46a，一致；此前的 M 是 CRLF/stat 状态，refresh 后无 diff。
+恢复后 tracked diff 仅剩既有 program file/web/vite.config.js；未 revert、未暂存。旧未跟踪截图及 docx 未移动、未删除。
+
+二、静态检查、测试与构建（当前恢复后工作区）
+packages/wenshu_core：
+- flutter analyze -> No issues found!
+- flutter test -> 50/50，All tests passed!
+web：
+- flutter analyze -> No issues found!
+- flutter build web --release -> Built build\web；Wasm dry run succeeded。
+android：
+- flutter analyze -> No issues found!
+windows：
+- flutter analyze -> No issues found!
+5173 预览：
+- GET / -> HTTP 200，Last-Modified=Fri, 04 Dec 2026 23:35:25 GMT。
+- GET /main.dart.js -> HTTP 200，Last-Modified=Fri, 04 Dec 2026 23:35:09 GMT，对应本轮 release build。
+
+三、当前 Docker 服务与后端
+容器：campus-format-web、campus-format-app、campus-format-redis、campus-format-mysql 均运行。
+HTTP：80=200，5173=200；未鉴权 /api/system/limits=403（预期）。
+POST /api/auth/guest -> 业务 code=200，guest id=69，role=GUEST。
+携带 guest JWT GET /api/system/limits -> code=200，redline=200，running=0，queued=0。
+
+四、当前容器运行路径
+说明：下列验证使用当前 Docker 的同一镜像、MySQL、Redis 与 deploy_file_storage；为构造队列满，临时 app 分别设置 redline=0/1/200，验证后恢复 compose 主 app。
+
+1. 5173 控制台与游客
+- headless Chrome 当前构建：CONSOLE_ERRORS=0，EXCEPTIONS=0。
+- 页面自动创建 guest id=68。
+- 截图：p3a-20261205-p3a-console-current-900.png。
+
+2. 登录用户设置加载/切换/刷新保持
+- 注册 code=200；登录 code=200；测试用户 id=71，username=p3areverify508294e9。
+- PREFS_BEFORE={"jpgJpeg":false,"docDocx":false,"pptPptx":false,"tifTiff":false}。
+- SWITCH_INITIAL checked=false。
+- 点击 doc=docx 后 PREFS_AFTER_TOGGLE.docDocx=true，SWITCH_AFTER_TOGGLE checked=true。
+- 刷新后 PREFS_AFTER_RELOAD.docDocx=true，SWITCH_AFTER_RELOAD checked=true。
+- 截图：p3a-20261205-p3a-login-settings-loaded-1440.png、p3a-20261205-p3a-login-settings-toggled-1440.png、p3a-20261205-p3a-login-settings-reloaded-1440.png。
+
+3. 全部失败与队列专用窗口（临时 app redline=0）
+- 上传 POST /api/files HTTP 200 计数=1。
+- 批次 POST /api/tasks/batches -> HTTP 422，BODY_CODE=422，STATUS=ALL_FAILED，ERROR_CODES=[1012]。
+- 页面出现“队列繁忙 / 批次任务因队列繁忙未创建 / 去离线页 / 知道了”。
+- 截图：p3a-20261205-p3a-queue-allfailed-fixed-900.png。
+
+4. 部分成功（临时 app redline=1）
+- 上传 POST /api/files HTTP 200 计数=2。
+- 批次 -> HTTP 200，BODY_CODE=200，STATUS=PARTIAL，ERROR_CODES=[None,1012]。
+- 页面出现专用队列提示；成功 1、失败 1。
+- 截图：p3a-20261205-p3a-queue-partial-fixed-900.png。
+
+5. 真实跨目标与无共同目标（临时 app redline=200）
+- 完整最小 OOXML docx（853B）+ pptx（821B），上传 POST 200 计数=2；目标菜单 CROSS_OPTIONS=['PDF','PDF']，仅 PDF，点击 PDF 成功。
+- 截图：p3a-20261205-p3a-cross-target-options-current-900.png、p3a-20261205-p3a-cross-target-applied-current-900.png。
+- docx + png 上传 POST 200 计数=2；出现“选中项没有共同有效目标格式”，目标按钮禁用。
+- 截图：p3a-20261205-p3a-no-common-current-900.png。
+- 未宣称使用 Microsoft Office 验证文件可打开。
+
+6. 100 个有效文件（临时 app redline=200）
+- 100 个有效 OOXML docx：UPLOADS_200=100。
+- 全选后 SELECTED100=1，页面显示“已选 100 项”。
+- 首次开始按钮位于视口下方；滚动后 CLICK 开始转换=True，出现“批次 #16：100 成功 / 0 失败”。
+- 截图：p3a-20261205-p3a-100-selected-900.png、p3a-20261205-p3a-100-started-900.png。
+
+五、本轮测试数据清理前清单
+测试用户 id=67..82，共 16：
+67 guest_430f4130db3143d2a23086d865678311
+68 guest_f0e2e8dc46c343e4bc4e3f493dc7196c
+69 guest_f3304a2ba399426bbeba280409038096
+70 guest_4c9f709eba09438c8f0dfded901f0f46
+71 p3areverify508294e9
+72 guest_0c6a56de777f412f9dbe9f48bbddecd5
+73 guest_52d20a2fae79448397e44fef98104851
+74 guest_f386b5276bb342e28c414b305eb56117
+75 guest_a5d1fb20cfb7443ea31f7c67968245b0
+76 guest_f6f0c18d436a4e37a098282fdd0cef6b
+77 guest_9f6a7654fe9a4354953d721779e5a35a
+78 guest_f0cdcad5b96a4f109b4c65e7dd7f118f
+79 guest_f294c728484d4a05b76635baf85ae453
+80 guest_135eeb266e5346bd9b6d30823520245c
+81 guest_87185fadb81c4f55b9164e911730ee68
+82 guest_d34301a26e8345a4a80881b802ff6f33
+guest_session id=55..69，共 15（user 71 为登录账号，无 guest_session）。
+批次：id=15(user 78)、id=16(user 82)，共 2。
+任务：user 78 / batch 15 / SUCCESS / id=224；user 82 / batch 16 / QUEUED / id=225..324；共 101。
+文件：
+- user 76 / UPLOADED / id=630。
+- user 78 / UPLOADED / id=631,632；CONVERTED / id=633。
+- user 80 / UPLOADED / id=634,635。
+- user 81 / UPLOADED / id=636,637。
+- user 82 / UPLOADED / id=638..737。
+合计 108。
+关联计数：audit=110，notification=1，quota=6。
+Redis campus:task:queue：task 225..324（score=-1），均为本轮 100 文件批次任务。
+
+六、清理前保护复核
+SHARED_SOURCE=0，SHARED_RESULT=0。
+other users=63，MD5=e0e42c348c467a71df7cad3192047fe3。
+other tasks=48，MD5=012960e01dc3cce87c650f22bb5b2070。
+other batches=5，MD5=6cfe917fc04e3dc4b84c28dae6a0a894。
+other files=238，MD5=1dc38bb96e3e069777025252f42c72ca。
+物理文件按 app 相同挂载路径只读检查：PATHS=108，EXISTS=108，MISSING=0。
+
+七、历史证据边界
+第 101 个文件拦截的截图与结果仍是 2026-12-03 历史证据，本轮未重复执行；不能写作当前环境通过。
+CI 46932240570 仍只证明提交 158cd7a；本轮恢复后的工作区内容与该提交过滤后一致，但本轮本地 analyze/test/build 与 Docker 验证是独立执行，不把旧 CI 冒充本轮输出。
+
+八、本轮测试数据清理与主环境恢复
+物理删除：按 user_id 67..82 的 file_record.storage_path 逐行读取并限制 /data/campus-format/files/* 前缀；PATHS=108，DELETED=108，REJECTED=0，不递归删除目录。
+数据库事务：notification=1、feedback=0、task=101、batch=2、file=108、guest_session=15、audit=110、quota=6、user=16。
+恢复主 app 后为验证 HTTP/游客接口又创建 guest id=83；验证 code=200、redline=200 后已单独清理。
+清理后 target users/tasks/batches/files/guest_session/audit/quota（id/user_id 67..83）全部为 0。
+非测试数据复核：other users=63、MD5=e0e42c348c467a71df7cad3192047fe3；other tasks=48、MD5=012960e01dc3cce87c650f22bb5b2070；other batches=5、MD5=6cfe917fc04e3dc4b84c28dae6a0a894；other files=238、MD5=1dc38bb96e3e069777025252f42c72ca；全部与清理前一致。
+物理抽查：file 630/631/632/633/634/635/636/637/638/737 的精确 storage_path 均为 ABSENT。
+Redis：清理前成员为 taskId:-1。恢复主 app 时先弹出 2 个已删除任务的陈旧引用，随后精确 ZREM 其余 98 个本轮成员；最终 ZCARD=0，ZRANGE 为空。
+主容器：campus-format-app、campus-format-web、campus-format-redis、campus-format-mysql 均运行；临时 campus-format-app-p3a-test 已删除。
+5173/80 保持 200；主 app 鉴权后 redline=200。

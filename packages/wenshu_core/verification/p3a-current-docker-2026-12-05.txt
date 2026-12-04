@@ -1,0 +1,11 @@
+P3-A current workspace verification marker
+Date: 2026-12-05
+
+This file records that the restored workspace was checked after the BOM repair. It intentionally contains no product-code change and exists under packages/wenshu_core so the path-filtered Flutter CI runs for the evidence commit.
+
+- packages/wenshu_core: flutter analyze 0; flutter test 50/50.
+- web/android/windows: flutter analyze 0.
+- web: flutter build web --release succeeded.
+- Current Docker verification: guest/login HTTP 200; partial 200/PARTIAL; all-failed 422/1012 queue dialog; real docx+pptx common PDF; no-common disabled; 100 uploads selected and started; login settings persisted after reload.
+- Full commands, outputs, screenshots and cleanup: 项目人工周期/2026.11.30（第9周）/evidence/p3a-current-docker-reverify-2026-12-05.txt.
+- No P3-B work, merge or tag.
