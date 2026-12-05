@@ -131,3 +131,12 @@ CI 46932240570 仍只证明提交 158cd7a；本轮恢复后的工作区内容与
 Redis：清理前成员为 taskId:-1。恢复主 app 时先弹出 2 个已删除任务的陈旧引用，随后精确 ZREM 其余 98 个本轮成员；最终 ZCARD=0，ZRANGE 为空。
 主容器：campus-format-app、campus-format-web、campus-format-redis、campus-format-mysql 均运行；临时 campus-format-app-p3a-test 已删除。
 5173/80 保持 200；主 app 鉴权后 redline=200。
+
+九、当前复核提交与新 CI
+提交 15aa800a466a84b2b96cce910ee00581483d65d6（docs(p3a): 记录当前 Docker 复核）已正常推送 origin/iter/p3-task-experience，未 force push。
+Flutter run 47451397979：head=15aa800，event=push，status=completed，conclusion=success，created_at=2026-12-05T00:02:26Z，updated_at=2026-12-05T00:09:08Z。
+8/8 jobs success：flutter test、四个 analyze、build Android APK、build Windows、build web。
+原始证据：ci-47451397979-run.json、ci-47451397979-jobs.json、ci-47451397979-summary.md。
+该提交只包含当前复核文档、截图和 packages/wenshu_core 下的复核记录，不改变产品代码；路径记录用于触发既有 packages/** Flutter CI。
+Backend CI 未触发，不写作通过。
+后续仅追加本 CI 证据的文档提交不会改变产品代码；该文档 head 不应要求新的 Flutter CI，CI 对应关系以 15aa800 为准。
