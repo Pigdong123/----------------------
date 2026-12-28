@@ -1,0 +1,19 @@
+{
+  "note": "Flutter clients CI jobs summary for P3-B fix head; conclusions verified individually via GitHub Actions jobs API (paginated 3/page) and run API conclusion=success.",
+  "run_id": 52410245892,
+  "workflow": "Flutter clients CI",
+  "head_sha": "5b0e3f1146864b12fd0a0362aece60d972468f41",
+  "status": "completed",
+  "conclusion": "success",
+  "total_count": 8,
+  "jobs": [
+    {"id": 162120235828, "name": "flutter test (wenshu_core)", "status": "completed", "conclusion": "success"},
+    {"id": 162120236146, "name": "analyze (windows)", "status": "completed", "conclusion": "success"},
+    {"id": 162120236151, "name": "analyze (web)", "status": "completed", "conclusion": "success"},
+    {"id": 162120236226, "name": "analyze (android)", "status": "completed", "conclusion": "success"},
+    {"id": 162120236251, "name": "analyze (packages/wenshu_core)", "status": "completed", "conclusion": "success"},
+    {"id": 162120704666, "name": "build Windows", "status": "completed", "conclusion": "success"},
+    {"id": 162120704682, "name": "build web", "status": "completed", "conclusion": "success"},
+    {"id": 162120704692, "name": "build Android APK", "status": "completed", "conclusion": "success"}
+  ]
+}

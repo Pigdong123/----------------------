@@ -1,0 +1,42 @@
+P3-B 验收前补漏：隔离测试数据清理记录
+日期：2026-12-29（Asia/Shanghai）
+环境：主容器 campus-format-app（deploy-app 重建镜像）、mysql/redis/web 运行；5173 为本次补漏 release build 预览
+
+一、本轮隔离测试数据（全部为本轮补漏验证创建）
+- USER 93 p3bfix973257ac STUDENT（对照/回归主账号）
+- USER 94..98 guest_*（验证期间产生的临时访客）
+- GUEST_SESSION 78..82（对应用户 94..98）
+- BATCH 22 user=93 name=P3B 补漏验证（task 395 pdf、396 webp、397 webp）
+- 历史未分批任务 398 user=93 webp（batch_id=NULL）
+- FILE 821..826 user=93（821 png 上传、822 docx 上传、823..826 为转换产物）
+- AUDIT user=93 4 条；NOTIFICATION user=93 4 条；QUOTA user=93 1 条
+
+二、清理前保护快照（id<=92，即全部非本轮测试数据）
+- BEFORE_USERS=64 MAX=84 MD5=e0e42c348c467a71df7cad3192047fe3
+- BEFORE_TASKS=27 MAX=32 MD5=1df4ca2f25ab3f0003b24ba5adcaf4f0
+- BEFORE_BATCHES=7 MAX=18 MD5=a2eafa8ec3b80b0ef7891a73e320552a
+- BEFORE_FILES=196 MAX=398 MD5=1dc38bb96e3e069777025252f42c72ca
+- 共享引用检查：测试文件/任务与其他用户交叉引用=0
+
+三、物理文件删除
+逐行读取 user_id BETWEEN 93 AND 98 的 storage_path，校验 /data/campus-format/files/* 前缀后删除：PATHS=6 DELETED=6 REJECTED=0。
+
+四、数据库事务删除
+DEL_NOTIF=4
+DEL_FEEDBACK=0
+DEL_TASK=4
+DEL_BATCH=1
+DEL_FILE=6
+DEL_GUEST=5
+DEL_AUDIT=4
+DEL_QUOTA=1
+DEL_USER=6
+清理后目标计数：REMAIN_USERS=0 REMAIN_TASKS=0 REMAIN_BATCHES=0 REMAIN_FILES=0。
+
+五、清理后非测试数据复核（与清理前完全一致）
+- AFTER_USERS=64 MAX=84 MD5=e0e42c348c467a71df7cad3192047fe3
+- AFTER_TASKS=27 MAX=32 MD5=1df4ca2f25ab3f0003b24ba5adcaf4f0
+- AFTER_BATCHES=7 MAX=18 MD5=a2eafa8ec3b80b0ef7891a73e320552a
+- AFTER_FILES=196 MAX=398 MD5=1dc38bb96e3e069777025252f42c72ca
+- Redis campus:task:queue=0；主容器 app/web/redis/mysql 保持运行，默认配置未改（redline 默认 200）。
+- 未触碰 vite.config.js、旧未跟踪截图、docx、对话目录。

@@ -1,0 +1,34 @@
+{
+  "1440": {
+    "pdf_before_webp": true,
+    "zip_entry_visible": true,
+    "collapse_webp_clicked": true,
+    "webp_tasks_hidden_after_collapse": true,
+    "expand_webp_clicked": true,
+    "webp_tasks_back_after_expand": true,
+    "after_poll_still_expanded": true,
+    "history_expand": true,
+    "history_task_visible": true,
+    "filter_flag": true,
+    "filter_keeps_groups": true,
+    "detail_opened": true,
+    "back_to_list": true
+  },
+  "400": {
+    "pdf_before_webp": true,
+    "zip_entry_visible": true,
+    "collapse_webp_clicked": true,
+    "webp_tasks_hidden_after_collapse": true,
+    "expand_webp_clicked": true,
+    "webp_tasks_back_after_expand": true,
+    "after_poll_still_expanded": true,
+    "history_expand": true,
+    "history_task_visible": true,
+    "filter_flag": true,
+    "filter_keeps_groups": true,
+    "detail_opened": true,
+    "back_to_list": true
+  },
+  "console_exceptions": 0,
+  "console_errors": 0
+}
