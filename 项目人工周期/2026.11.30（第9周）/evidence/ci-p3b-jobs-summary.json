@@ -1,0 +1,34 @@
+{
+  "note": "GitHub Actions jobs summary recorded from github.com run pages/API job results after unauthenticated API rate limit was hit during polling; run JSON files are raw full responses.",
+  "head_sha": "aba5526f3988c7d933162d2ab590b59e505d6c44",
+  "runs": [
+    {
+      "run_id": 52404440883,
+      "workflow": "Backend & Vue CI",
+      "status": "completed",
+      "conclusion": "success",
+      "total_count": 2,
+      "jobs": [
+        {"id": 162100786716, "name": "mvn test (Spring Boot)", "status": "completed", "conclusion": "success"},
+        {"id": 162100786330, "name": "npm build (Vue 3)", "status": "completed", "conclusion": "success"}
+      ]
+    },
+    {
+      "run_id": 52404440895,
+      "workflow": "Flutter clients CI",
+      "status": "completed",
+      "conclusion": "success",
+      "total_count": 8,
+      "jobs": [
+        {"id": 162100786747, "name": "flutter test (wenshu_core)", "status": "completed", "conclusion": "success"},
+        {"id": 162100787295, "name": "analyze (packages/wenshu_core)", "status": "completed", "conclusion": "success"},
+        {"id": 162100787305, "name": "analyze (windows)", "status": "completed", "conclusion": "success"},
+        {"id": 162100787522, "name": "analyze (android)", "status": "completed", "conclusion": "success"},
+        {"id": 162100787652, "name": "analyze (web)", "status": "completed", "conclusion": "success"},
+        {"id": 162101555038, "name": "build web", "status": "completed", "conclusion": "success"},
+        {"id": 162101555014, "name": "build Android APK", "status": "completed", "conclusion": "success"},
+        {"id": 162101555070, "name": "build Windows", "status": "completed", "conclusion": "success"}
+      ]
+    }
+  ]
+}
