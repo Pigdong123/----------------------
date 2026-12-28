@@ -1,4 +1,5 @@
 import '../../models/models.dart';
+import 'file_basket_order.dart';
 
 /// 历史/未分批任务的固定分组 key 与展示文案。
 const String historyBatchKey = '__history__';
@@ -106,26 +107,25 @@ List<TaskBatchGroup> groupTasks(Iterable<ConvertTask> source) {
           : task.targetFormat.trim().toLowerCase();
       byFormat.putIfAbsent(format, () => []).add(task);
     }
-    final formatGroups = byFormat.entries.map((entry) {
+    final formatEntries = byFormat.entries.map((entry) {
       final sorted = entry.value..sort(compareTaskDesc);
       return TaskFormatGroup(
         format: entry.key,
         tasks: sorted,
         latestAt: _parseTime(sorted.first.createdAt),
       );
-    }).toList()..sort((a, b) {
-      final timeA = a.latestAt;
-      final timeB = b.latestAt;
-      if (timeA != null && timeB != null) {
-        final byTime = timeB.compareTo(timeA);
-        if (byTime != 0) return byTime;
-      } else if (timeA != null) {
-        return -1;
-      } else if (timeB != null) {
-        return 1;
-      }
-      return a.format.compareTo(b.format);
-    });
+    }).toList();
+    final byFormatName = {for (final group in formatEntries) group.format: group};
+    final orderedFormats = orderTargetFormatGroups([
+      for (final group in formatEntries)
+        TargetFormatGroupInput(
+          format: group.format,
+          count: group.tasks.length,
+        ),
+    ]);
+    final formatGroups = [
+      for (final input in orderedFormats) byFormatName[input.format]!,
+    ];
 
     final batchId = batchIds[key];
     final batchName = batchNames[key];

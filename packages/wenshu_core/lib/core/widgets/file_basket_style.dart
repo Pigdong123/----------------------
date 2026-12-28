@@ -71,7 +71,8 @@ class FileBasketStyle {
         'jpg' || 'jpeg' => Icons.photo_outlined,
         'png' => Icons.image_outlined,
         'gif' => Icons.gif_box_outlined,
-        'webp' || 'bmp' => Icons.image_outlined,
+        'webp' => Icons.photo_library_outlined,
+        'bmp' => Icons.landscape_outlined,
         'tif' || 'tiff' => Icons.photo_size_select_actual_outlined,
         'mp3' || 'wav' || 'flac' || 'ogg' || 'm4a' || 'aac' =>
           Icons.audiotrack_outlined,
@@ -80,4 +81,24 @@ class FileBasketStyle {
         'zip' || 'rar' || '7z' => Icons.folder_zip_outlined,
         _ => Icons.insert_drive_file_outlined,
       };
+
+  /// 目标格式稳定配色：复用文件篮类别色（文档蓝/图片绿/音频紫/视频橙/字幕青/其他灰）。
+  static Color formatColor(String format) {
+    final category = switch (format.toLowerCase()) {
+      'pdf' || 'doc' || 'docx' || 'ppt' || 'pptx' || 'xls' || 'xlsx' || 'csv' ||
+      'txt' || 'md' || 'html' =>
+        'document',
+      'jpg' || 'jpeg' || 'png' || 'gif' || 'webp' || 'bmp' || 'tif' || 'tiff' =>
+        'image',
+      'mp3' || 'wav' || 'flac' || 'ogg' || 'm4a' || 'aac' => 'audio',
+      'mp4' || 'mkv' || 'avi' || 'mov' || 'webm' => 'video',
+      'srt' || 'vtt' || 'ass' => 'subtitle',
+      _ => 'other',
+    };
+    return categoryColor(category);
+  }
+
+  /// 格式组标题的半透明色带，浅深主题均保持可读。
+  static Color formatBandColor(String format, ColorScheme scheme) =>
+      Color.alphaBlend(formatColor(format).withValues(alpha: 0.16), scheme.surface);
 }

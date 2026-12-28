@@ -61,14 +61,81 @@ const Map<String, int> formatCommonnessRank = {
 
 const int _fallbackRank = 1000;
 
+const double basketQuantityWeight = 0.7;
+const double basketCommonnessWeight = 0.3;
+
+/// 常用度越小越靠前；未列出的格式统一使用稳定兜底值。
+int formatCommonnessRankOf(String format) =>
+    formatCommonnessRank[format.toLowerCase()] ?? _fallbackRank;
+
+double basketCompositeScore({
+  required int count,
+  required int rank,
+  required int maxCount,
+  required int maxRank,
+}) {
+  final quantity = maxCount <= 0 ? 0.0 : count / maxCount;
+  final commonness = maxRank <= 0 ? 0.0 : rank / maxRank;
+  return basketQuantityWeight * quantity + basketCommonnessWeight * commonness;
+}
+
 int _groupRank(BasketGroupInput group) {
   if (group.exts.isEmpty) return _fallbackRank;
   var best = _fallbackRank;
   for (final ext in group.exts) {
-    final rank = formatCommonnessRank[ext.toLowerCase()] ?? _fallbackRank;
+    final rank = formatCommonnessRankOf(ext);
     if (rank < best) best = rank;
   }
   return best;
+}
+
+/// 任务页目标格式组排序输入。
+class TargetFormatGroupInput {
+  const TargetFormatGroupInput({required this.format, required this.count});
+
+  final String format;
+  final int count;
+}
+
+/// 目标格式组排序：沿用文件篮 70% 数量少优先 + 30% 常用度综合评分，
+/// 同分按常用度与格式名稳定排序；未知格式使用兜底常用度并参与同分排序。
+/// 任务页的“组”本身即目标格式，无法映射文件篮的“共同目标邻接簇”，
+/// 因此直接对每个目标格式组应用同一簇内评分规则。
+List<TargetFormatGroupInput> orderTargetFormatGroups(
+  List<TargetFormatGroupInput> input,
+) {
+  if (input.length <= 1) return List<TargetFormatGroupInput>.of(input);
+  final maxCount = input.fold<int>(
+    0,
+    (max, g) => g.count > max ? g.count : max,
+  );
+  final maxRank = input.fold<int>(1, (max, g) {
+    final rank = formatCommonnessRankOf(g.format);
+    return rank > max ? rank : max;
+  });
+  final ordered = List<TargetFormatGroupInput>.of(input);
+  ordered.sort((a, b) {
+    final rankA = formatCommonnessRankOf(a.format);
+    final rankB = formatCommonnessRankOf(b.format);
+    final byScore = basketCompositeScore(
+      count: a.count,
+      rank: rankA,
+      maxCount: maxCount,
+      maxRank: maxRank,
+    ).compareTo(
+      basketCompositeScore(
+        count: b.count,
+        rank: rankB,
+        maxCount: maxCount,
+        maxRank: maxRank,
+      ),
+    );
+    if (byScore != 0) return byScore;
+    final byRank = rankA.compareTo(rankB);
+    if (byRank != 0) return byRank;
+    return a.format.compareTo(b.format);
+  });
+  return ordered;
 }
 
 List<BasketGroupInput> orderBasketGroups(List<BasketGroupInput> input) {
@@ -130,7 +197,10 @@ List<BasketGroupInput> orderBasketGroups(List<BasketGroupInput> input) {
 }
 
 double _score(BasketGroupInput group, int maxCount, int maxRank) {
-  final quantity = maxCount == 0 ? 0.0 : group.count / maxCount;
-  final commonness = _groupRank(group) / maxRank;
-  return 0.7 * quantity + 0.3 * commonness;
+  return basketCompositeScore(
+    count: group.count,
+    rank: _groupRank(group),
+    maxCount: maxCount,
+    maxRank: maxRank,
+  );
 }

@@ -4,9 +4,10 @@ import 'package:material_ui/material_ui.dart';
 
 import '../core/api/api_exception.dart';
 import '../core/utils/download_helper.dart';
-import '../core/utils/formatters.dart';
 import '../core/utils/task_grouping.dart';
 import '../core/widgets/common_widgets.dart';
+import '../core/widgets/file_basket_style.dart';
+import '../core/widgets/task_card.dart';
 import '../models/models.dart';
 import '../services/task_service.dart';
 import 'task_detail_screen.dart';
@@ -363,144 +364,89 @@ class _TaskListScreenState extends State<TaskListScreen> {
   Widget _formatSection(TaskBatchGroup batch, TaskFormatGroup group) {
     final expanded = _expansion.isFormatExpanded(batch.key, group.format);
     final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final color = FileBasketStyle.formatColor(group.format);
+    final band = FileBasketStyle.formatBandColor(group.format, scheme);
     return Container(
-      margin: const EdgeInsets.only(top: 8),
+      margin: const EdgeInsets.only(top: 6),
+      clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
-        border: Border.all(color: theme.colorScheme.outlineVariant),
+        color: scheme.surface,
         borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: scheme.outlineVariant.withValues(alpha: 0.7)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          InkWell(
-            borderRadius: BorderRadius.circular(10),
-            onTap: () => setState(
-              () => _expansion.toggleFormat(batch.key, group.format),
-            ),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-              child: Row(
-                children: [
-                  const Icon(Icons.file_present_outlined, size: 18),
-                  const SizedBox(width: 6),
-                  Expanded(
-                    child: Text(
-                      '${group.format.toUpperCase()} · 已加载 ${group.tasks.length} 项',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.labelLarge,
+          Material(
+            color: band,
+            child: InkWell(
+              key: ValueKey('format-header-${batch.key}-${group.format}'),
+              onTap: () => setState(
+                () => _expansion.toggleFormat(batch.key, group.format),
+              ),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                child: Row(
+                  children: [
+                    Icon(
+                      FileBasketStyle.formatIcon(group.format),
+                      key: ValueKey('format-icon-${batch.key}-${group.format}'),
+                      size: 18,
+                      color: color,
                     ),
-                  ),
-                  Icon(
-                    expanded ? Icons.expand_less : Icons.expand_more,
-                    size: 20,
-                  ),
-                ],
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Text(
+                        '${group.format.toUpperCase()} · 已加载 ${group.tasks.length} 项',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.labelLarge?.copyWith(
+                          color: scheme.onSurface,
+                        ),
+                      ),
+                    ),
+                    Icon(
+                      expanded ? Icons.expand_less : Icons.expand_more,
+                      size: 20,
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ],
+                ),
               ),
             ),
           ),
           if (expanded)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
-              child: Column(
-                children: [for (final task in group.tasks) _taskCard(task)],
-              ),
-            ),
-        ],
-      ),
-    );
-  }
-
-  Widget _taskCard(ConvertTask task) {
-    final busy = _busyTaskId == task.id;
-    final actionsDisabled = busy || _busyBatchId != null;
-    final theme = Theme.of(context);
-    return Card(
-      elevation: 0,
-      margin: const EdgeInsets.only(top: 8),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(12),
-        onTap: () async {
-          await Navigator.of(context).push(
-            MaterialPageRoute(
-              builder: (_) => TaskDetailScreen(taskId: task.id),
-            ),
-          );
-          _load(silent: true);
-        },
-        child: Padding(
-          padding: const EdgeInsets.all(12),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      '${task.sourceFileName} → ${task.targetFormat.toUpperCase()}',
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.titleSmall?.copyWith(
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  StatusBadge(status: task.status),
-                ],
-              ),
-              const SizedBox(height: 6),
-              Text(
-                '任务 #${task.id} · ${formatDateTime(task.createdAt)}',
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
+            for (var index = 0; index < group.tasks.length; index++) ...[
+              if (index > 0)
+                Divider(
+                  height: 1,
+                  thickness: 1,
+                  indent: 8,
+                  endIndent: 8,
+                  color: scheme.outlineVariant.withValues(alpha: 0.5),
                 ),
-              ),
-              if (task.errorMsg != null && task.errorMsg!.isNotEmpty) ...[
-                const SizedBox(height: 6),
-                Text(
-                  task.errorMsg!,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: theme.colorScheme.error,
-                  ),
-                ),
-              ],
-              const SizedBox(height: 4),
-              Wrap(
-                alignment: WrapAlignment.end,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                spacing: 4,
-                runSpacing: 0,
-                children: [
-                  if (task.status == 'QUEUED')
-                    TextButton(
-                      onPressed: actionsDisabled ? null : () => _cancel(task),
-                      child: const Text('取消'),
+              TaskCard(
+                task: group.tasks[index],
+                busy: _busyTaskId == group.tasks[index].id,
+                actionsDisabled:
+                    _busyTaskId == group.tasks[index].id ||
+                    _busyBatchId != null,
+                onTap: () async {
+                  await Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (_) =>
+                          TaskDetailScreen(taskId: group.tasks[index].id),
                     ),
-                  if (task.status == 'FAILED')
-                    TextButton(
-                      onPressed: actionsDisabled ? null : () => _retry(task),
-                      child: const Text('重试'),
-                    ),
-                  if (task.canDownload)
-                    TextButton.icon(
-                      onPressed: actionsDisabled ? null : () => _download(task),
-                      icon: busy
-                          ? const SizedBox(
-                              width: 14,
-                              height: 14,
-                              child: CircularProgressIndicator(strokeWidth: 2),
-                            )
-                          : const Icon(Icons.download, size: 18),
-                      label: const Text('下载'),
-                    ),
-                ],
+                  );
+                  _load(silent: true);
+                },
+                onCancel: () => _cancel(group.tasks[index]),
+                onRetry: () => _retry(group.tasks[index]),
+                onDownload: () => _download(group.tasks[index]),
               ),
             ],
-          ),
-        ),
+        ],
       ),
     );
   }

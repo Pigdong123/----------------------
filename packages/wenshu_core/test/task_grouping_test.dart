@@ -121,6 +121,37 @@ void main() {
     test('empty input returns empty list', () {
       expect(groupTasks(const []), isEmpty);
     });
+
+    test('inner format groups follow 70/30 quantity+commonness order rather than latest time', () {
+      final groups = groupTasks([
+        _task(1, batchId: 30, batchName: '排序', format: 'webp', createdAt: '2026-12-05 12:00:00'),
+        _task(2, batchId: 30, batchName: '排序', format: 'webp', createdAt: '2026-12-05 11:00:00'),
+        _task(3, batchId: 30, batchName: '排序', format: 'webp', createdAt: '2026-12-05 10:00:00'),
+        _task(4, batchId: 30, batchName: '排序', format: 'pdf', createdAt: '2026-12-05 09:00:00'),
+        _task(5, batchId: 30, batchName: '排序', format: 'custom', createdAt: '2026-12-05 13:00:00'),
+      ]);
+      final formatOrder = groups.single.formatGroups.map((g) => g.format).toList();
+      // pdf(1项,rank0)=0.2333 < custom(1项,rank1000)≈0.3 < webp(3项,rank11)=1.0
+      expect(formatOrder, ['pdf', 'custom', 'webp']);
+      // 每个格式组内任务仍稳定倒序
+      expect(
+        groups.single.formatGroups.last.tasks.map((t) => t.id).toList(),
+        [1, 2, 3],
+      );
+    });
+
+    test('format groups with equal score stay deterministic by commonness then name', () {
+      final groups = groupTasks([
+        _task(1, batchId: 31, format: 'mp3', createdAt: '2026-12-05 10:00:00'),
+        _task(2, batchId: 31, format: 'pdf', createdAt: '2026-12-05 11:00:00'),
+        _task(3, batchId: 31, format: 'zzz', createdAt: '2026-12-05 12:00:00'),
+        _task(4, batchId: 31, format: 'aaa', createdAt: '2026-12-05 13:00:00'),
+      ]);
+      expect(
+        groups.single.formatGroups.map((g) => g.format).toList(),
+        ['pdf', 'mp3', 'aaa', 'zzz'],
+      );
+    });
   });
 
   group('mergeTaskPages', () {
