@@ -1,0 +1,7 @@
+{
+  "mode": "toolarge",
+  "batch": 19,
+  "archive_status": 413,
+  "content_type": "application/json;charset=UTF-8",
+  "body": "{\"code\":413,\"message\":\"批次产物总大小超过上限（0MB）\",\"data\":{\"errorCode\":\"ARCHIVE_TOO_LARGE\"}}"
+}

@@ -1,0 +1,16 @@
+{
+  "mode": "empty",
+  "upload": [
+    200,
+    820
+  ],
+  "batch": [
+    200,
+    21,
+    394
+  ],
+  "archive_status": 409,
+  "content_type": "application/json;charset=UTF-8",
+  "body": "{\"code\":409,\"message\":\"该批次暂无可打包的成功产物\",\"data\":{\"errorCode\":\"ARCHIVE_EMPTY\"}}",
+  "cancel_status": 200
+}

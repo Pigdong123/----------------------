@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 
@@ -186,19 +188,14 @@ class ApiClient {
   }
 
   ApiException _mapError(DioException error) {
-    final data = error.response?.data;
-    if (data is Map && data['message'] != null) {
-      final code = asInt(data['code'], error.response?.statusCode ?? 0);
-      if (code == 401 || error.response?.statusCode == 401) {
+    final status = error.response?.statusCode;
+    final mapped = mapErrorPayload(error.response?.data, status: status);
+    if (mapped != null) {
+      if (mapped.code == 401 || status == 401) {
         onUnauthorized?.call();
       }
-      return ApiException(
-        code,
-        asString(data['message'], '请求失败'),
-        data: data['data'],
-      );
+      return mapped;
     }
-    final status = error.response?.statusCode;
     if (status == 401) {
       onUnauthorized?.call();
       return const ApiException(401, '登录已过期，请重新登录');
@@ -215,5 +212,27 @@ class ApiClient {
       default:
         return const ApiException(-4, '网络异常，请稍后重试');
     }
+  }
+
+  /// 解析错误响应体：JSON Map 或下载接口以 bytes 形式返回的 JSON（404/409/413 等）。
+  /// 解析失败返回 null，由调用方降级为通用错误。
+  static ApiException? mapErrorPayload(dynamic data, {int? status}) {
+    dynamic payload = data;
+    if (data is List<int>) {
+      try {
+        payload = jsonDecode(utf8.decode(data, allowMalformed: true));
+      } catch (_) {
+        return null;
+      }
+    }
+    if (payload is Map && payload['message'] != null) {
+      final code = asInt(payload['code'], status ?? 0);
+      return ApiException(
+        code,
+        asString(payload['message'], '请求失败'),
+        data: payload['data'],
+      );
+    }
+    return null;
   }
 }

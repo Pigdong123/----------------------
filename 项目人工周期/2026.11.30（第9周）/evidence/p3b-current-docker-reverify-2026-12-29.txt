@@ -1,0 +1,73 @@
+P3-B 当前 Docker 与本地验证记录
+日期：2026-12-29（Asia/Shanghai）
+分支：iter/p3-task-experience
+基线 HEAD：55195712048c9fa9e0c9364634c28399e7a16b03（P3-A 人工验收通过）
+P3-B 改动：尚未提交（工作区）
+环境：Docker Desktop 29.9.3；compose mysql/redis/web/app 运行；5173 为当前 Flutter Web release build 的本地 http.server 预览
+
+一、本地静态检查、测试与构建
+- packages/wenshu_core: `flutter analyze` -> No issues found!
+- packages/wenshu_core: `flutter test` -> 63/63 All tests passed!（P3-A 时为 50，新增 13 项 task_grouping_test）
+- web: `flutter analyze` -> No issues found!
+- android: `flutter analyze` -> No issues found!
+- windows: `flutter analyze` -> No issues found!
+- web: `flutter build web --release` -> √ Built build\web（Wasm dry run succeeded）
+- program file/server: Maven（缓存 wrapper bin/mvn.cmd）`mvn -B package` -> Tests run: 51, Failures: 0, Errors: 0, Skipped: 0；BUILD SUCCESS；生成 target/campus-format-server.jar。
+  - 其中新增：BatchArchiveServiceImplTest 10 项；TaskControllerArchiveTest 5 项。
+
+二、后端镜像重建（证明新归档接口来自新镜像，不是旧 app 镜像）
+- 执行（program file/deploy）：
+  `docker compose up -d mysql redis web`
+  `docker compose build app`
+  `docker compose up -d app`
+- 结果：deploy-app 镜像 ID sha256:45e815b9119ff9a46633a1b103f1425eaba91073f733431f2ca38c42dc197781；Created=2026-12-28T18:03:05Z。
+- 容器：campus-format-app（deploy-app）、campus-format-web、campus-format-redis、campus-format-mysql 运行。
+- 新镜像启动后 POST /api/auth/guest -> 业务 code=200（guest id=85，已清理）。
+
+三、当前 Docker 业务复核（使用重建后的 deploy-app 镜像）
+说明：为构造 >50 任务、避免默认每日 20 配额与限流影响，临时用同一新镜像启动 campus-format-app-p3b-test，仅覆盖测试配额/限流/引擎轮询环境变量：
+- CAMPUS_QUOTA_DAILY_LIMIT=1000
+- CAMPUS_RATE_LIMIT_TASK_CREATE/UPLOAD/LOGIN/REGISTER=10000
+- CAMPUS_ENGINE_POLL_INTERVAL_MS=500；CAMPUS_ENGINE_MAX_CONCURRENT=4；CAMPUS_ENGINE_MEMBER_MAX_CONCURRENT=4
+- CAMPUS_QUEUE_REDLINE=200（未改红线）
+验证后删除临时容器并用 `docker compose up -d app` 恢复主容器（默认环境，redline=200）。
+
+1. 端到端 API（evidence/p3b-api-verify-result.json）
+- 临时账号：p3bverify611cdebd(user 87)、p3botherf4df72fb(user 88)，注册/登录 code=200。
+- 上传：sample.png -> file 760，ext=png；sample.docx -> file 761，ext=docx（均 200）。
+- 批次 #19「P3B 验证批次」：items=1 个 docx→pdf + 54 个 png→webp；batchId=19，status=COMPLETE，created=55，failed=0，taskIds=336..390。
+- 批次 #20「P3B 第二批次」：docx→pdf + png→webp；batchId=20，taskIds=391,392。
+- 历史单任务：POST /api/tasks png→webp -> task 393，batchId=null（未分批）。
+- 等待完成：GET /api/tasks 共 58 条，status 统计 {'SUCCESS': 58}。
+- 跨用户：user 88 请求 batch 19 archive.zip -> HTTP 404，JSON {"code":404,"message":"批次不存在或无权访问","data":{"errorCode":"BATCH_NOT_FOUND"}}。
+- 单文件下载：GET /api/tasks/390/download（user 87 JWT）-> HTTP 200，80 bytes；随后任务详情 status=DOWNLOADED（单文件下载语义保留）。
+- 批次 ZIP：GET /api/tasks/batches/19/archive.zip（user 87 JWT）-> HTTP 200，22360 bytes，Content-Type=application/zip，Cache-Control=no-store，Content-Disposition=attachment; filename="archive-19.zip"; filename*=UTF-8''P3B%20%E9%AA%8C%E8%AF%81%E6%89%B9%E6%AC%A1.zip。
+- 本地 Python zipfile 解压：共 55 个条目（result_390.webp .. 等）；已单独下载变 DOWNLOADED 的任务 390 仍在 ZIP 中，且 ZIP 内 result_390.webp 字节与单文件下载字节完全一致（archive_downloaded_task_included=true，archive_bytes_match_single=true）。
+- 未完成“立即归档为空”的竞态：脚本在批次创建后立即请求已返回 200（首个转换已极快完成），因此另外按下方确定性方式验证 409。
+
+2. 归档错误 JSON（evidence/p3b-error-empty.json / p3b-error-toolarge.json）
+- 空归档 409：同一新镜像临时容器 CAMPUS_ENGINE_POLL_INTERVAL_MS=600000（暂停调度）；user 88 上传 file 820，创建 batch 21 + task 394（保持 QUEUED）后请求 archive.zip -> HTTP 409，Content-Type=application/json;charset=UTF-8，body={"code":409,"message":"该批次暂无可打包的成功产物","data":{"errorCode":"ARCHIVE_EMPTY"}}；随后取消 task 394 -> 200。
+- 超限 413：同一新镜像临时容器设置 CAMPUS_TASK_ARCHIVE_GUEST_MAX_TOTAL_SIZE=10B、CAMPUS_TASK_ARCHIVE_MEMBER_MAX_TOTAL_SIZE=10B（其余同测试配置），user 87 请求 batch 19 archive.zip -> HTTP 413，Content-Type=application/json;charset=UTF-8，body={"code":413,"message":"批次产物总大小超过上限（0MB）","data":{"errorCode":"ARCHIVE_TOO_LARGE"}}（10B 配置导致整数 MB 展示为 0MB；默认 200MB/500MB 由单元测试验证）。
+- 结论：404/409/413 在真实 Docker 接口均返回可解析 JSON，不输出 ZIP 半成品；默认角色限额 200MB/500MB 及 UTF-8/重名/路径清洗/流式/失败不伪成功由 JUnit 覆盖。
+
+四、当前页面浏览器复核（1440/900/600/400，evidence/p3b-browser-verify-result.json）
+- 使用当前代码 release build 在 5173 的预览，headless Chrome CDP；临时用户 87 登录态。
+- 每个视口均验证通过（全部 true）：
+  - 默认外层折叠（未见内层格式分组）、显示 3 个外层组：P3B 第二批次 / P3B 验证批次 / 未分批 / 历史任务；底部“已加载 50 / 共 58 项”。
+  - 含成功产物的批次有“下载 ZIP”，历史未分批组无 ZIP。
+  - 手动展开第二批次、历史组、验证批次；批次 #19 当前页显示 WEBP · 已加载 46 项，滚动到底部可见 PDF · 已加载 1 项（内层默认展开）。
+  - 点击“加载更多”：footer 变为“已加载全部 58 项”；回到顶部批次 #19 变为“已加载 55 项”，WEBP 分组为“已加载 54 项”，PDF 仍为 1 项（分页合并去重，未重复建组）。
+  - 等待 >4 秒轮询周期后：批次 #19 仍 55、WEBP 54、PDF 组仍存在/展开状态保持，未被刷新重置。
+  - 点击“成功”筛选：出现“筛选结果 · 已加载 N 项”，只对当前返回任务聚合，不再显示“共 58 项”口径；组内计数为已加载子集。
+  - 控制台 exceptions=0，console errors=0。
+- 截图（28 张，均在 screenshots/）：
+  p3b-20261229-p3b-{1440,900,600,400}-{default,expanded-one,expanded-multi,loadedmore,loadedmore-top,after-poll,filter-success}.png
+  （说明：expanded-one 为首次同构建运行生成；其余为第二轮流滚动验证覆盖生成，均为当前代码。）
+- 人工查看 400/600/1440 关键截图：批次标题、计数、下载 ZIP、格式分组、任务卡与操作按钮无重叠；长文件名省略。筛选 chip 固定高度导致窄屏文字截断属既有 P3-C 待修项（本轮按范围未改，仅验证筛选功能/计数）。
+
+五、主环境恢复与清理
+- 临时容器 campus-format-app-p3b-test 删除；主容器 campus-format-app 用 `docker compose up -d app` 恢复（deploy-app 新镜像）。
+- 恢复后使用临时测试账号 user 87 登录：MAIN_LOGIN=200，/api/system/limits -> code=200，redline=200（验证后 user 87 已清理）。
+- 清理前清单：evidence/p3b-test-data-before-cleanup.txt；清理记录：evidence/p3b-test-data-cleanup-2026-12-29.txt。
+- 清理后：目标 users/tasks/batches/files/guest_session/notification/audit/quota 均 0；非测试 users 64 / tasks 27 / batches 7 / files 196 的数量与 MD5 与清理前一致；Redis queue=0。
+- 当前主环境：docker ps 四容器运行；8080 未鉴权 /api/system/limits=403（预期）；5173=200。

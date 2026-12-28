@@ -69,4 +69,15 @@ class TaskService {
   }) {
     return _api.download('/tasks/$taskId/download', onProgress: onProgress);
   }
+
+  /// 批次产物 ZIP：使用当前登录/访客 JWT 鉴权，不走单任务一次性下载令牌。
+  Future<Uint8List> downloadBatchArchive(
+    int batchId, {
+    void Function(int received, int total)? onProgress,
+  }) {
+    return _api.download(
+      '/tasks/batches/$batchId/archive.zip',
+      onProgress: onProgress,
+    );
+  }
 }

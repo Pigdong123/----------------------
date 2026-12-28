@@ -1,0 +1,46 @@
+P3-B 当前 Docker 验证测试数据清理前清单
+日期：2026-12-29（Asia/Shanghai）
+代码基线：iter/p3-task-experience，HEAD 5519571（P3-B 未提交改动在工作区）
+后端镜像：deploy-app（2026-12-28T18:03:40Z 重建，包含 GET /api/tasks/batches/{batchId}/archive.zip）
+验证说明：主 app 曾临时停止，用同一重建镜像启动 campus-format-app-p3b-test，仅覆盖测试配额/限流/轮询/归档限额环境变量；验证后删除临时容器并恢复主 app。
+
+一、本轮测试身份（全部为验证创建，真实既有用户 max id=84）
+- USER 85 guest_ab8c1855ab084efba1da5f16944ad429 GUEST（启动后首次访客检查）
+- USER 86 guest_0fdbb7be629d49f5a8c19f0a0491d411 GUEST（临时容器就绪检查）
+- USER 87 p3bverify611cdebd STUDENT（主测试账号）
+- USER 88 p3botherf4df72fb STUDENT（跨用户 404 / 空归档 409 测试账号）
+- USER 89 guest_b6c0344983d34b48a9615fb5aae31f78 GUEST（临时容器就绪检查）
+- USER 90 guest_004863661d71473f8935656cde514338 GUEST（临时容器就绪检查）
+- USER 91 guest_861be3d3b26c495ca79cd7d63071b8be GUEST（空归档容器就绪检查）
+- USER 92 guest_aa780aa90cc340d988d45967f1ce0f06 GUEST（超限容器就绪检查）
+- GUEST_SESSION id=72..77（用户 85/86/89/90/91/92）
+
+二、测试批次与任务
+- BATCH 19 user=87 name=P3B 验证批次；tasks=336..390 共 55（1 pdf + 54 webp，全部 SUCCESS，其中 390 经单文件下载后 DOWNLOADED）。
+- BATCH 20 user=87 name=P3B 第二批次；tasks=391,392（pdf/webp，SUCCESS）。
+- 历史未分批任务：user=87 task=393（batch_id=NULL，webp，SUCCESS，经 POST /api/tasks 创建）。
+- BATCH 21 user=88 name=P3B 空归档验证；task=394（webp，CANCELLED）。
+- 共 59 个任务：user 87=58（55+2+1），user 88=1。
+
+三、测试文件
+- user=87：file 760（sample.png 上传）、761（sample.docx 上传）、762..819（58 个 CONVERTED 产物）。
+- user=88：file 820（sample.png 上传，用于空归档 409）。
+- 共 61 个文件；物理路径逐行只读检查：PATHS=61 EXISTS=61 MISSING=0。
+
+四、关联记录
+- audit_log：user 87=8，user 88=2。
+- notification：user 87=58。
+- quota：user 87=1，user 88=1。
+- feedback：无。
+- Redis campus:task:queue：清理前 ZCARD=0。
+
+五、非测试数据保护快照（清理前计算；清理后同口径复核）
+- other users (id<=84)：64，MD5=e0e42c348c467a71df7cad3192047fe3
+- other tasks (user_id<=84)：27，MD5=1df4ca2f25ab3f0003b24ba5adcaf4f0
+- other batches (user_id<=84)：7，MD5=a2eafa8ec3b80b0ef7891a73e320552a
+- other files (user_id<=84)：196，MD5=1dc38bb96e3e069777025252f42c72ca
+- 共享引用：测试文件被他用户任务引用=0；结果被引用=0；测试任务引用他用户文件=0。
+
+六、拟清理范围
+仅 user_id BETWEEN 85 AND 92 的测试数据：notification/feedback -> convert_task -> task_batch -> file_record（61 个精确 storage_path 文件） -> guest_session -> audit_log -> quota -> sys_user。
+不使用递归目录删除，不触碰 id<=84 的任何用户/任务/批次/文件。

@@ -141,6 +141,8 @@ class UploadResponse {
 class ConvertTask {
   final int id;
   final int sourceFileId;
+  final int? batchId;
+  final String? batchName;
   final String sourceFileName;
   final String targetFormat;
   final dynamic params;
@@ -157,6 +159,8 @@ class ConvertTask {
   const ConvertTask({
     required this.id,
     required this.sourceFileId,
+    this.batchId,
+    this.batchName,
     required this.sourceFileName,
     required this.targetFormat,
     required this.params,
@@ -174,6 +178,8 @@ class ConvertTask {
   factory ConvertTask.fromJson(Map<String, dynamic> json) => ConvertTask(
     id: asInt(json['id']),
     sourceFileId: asInt(json['sourceFileId']),
+    batchId: json['batchId'] == null ? null : asInt(json['batchId']),
+    batchName: json['batchName'] == null ? null : asString(json['batchName']),
     sourceFileName: asString(json['sourceFileName']),
     targetFormat: asString(json['targetFormat']),
     params: json['params'],

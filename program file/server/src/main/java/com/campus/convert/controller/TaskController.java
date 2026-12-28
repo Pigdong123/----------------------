@@ -14,11 +14,15 @@ import com.campus.convert.security.DownloadTokenStore;
 import com.campus.convert.security.JwtUtil;
 import com.campus.convert.service.AuditLogService;
 import com.campus.convert.service.TaskService;
+import com.campus.convert.service.impl.BatchArchiveServiceImpl;
 import com.campus.convert.storage.StorageService;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.io.InputStreamResource;
 import org.springframework.core.io.Resource;
@@ -34,14 +38,18 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.io.IOException;
 import java.io.InputStream;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
+import java.util.HashMap;
+import java.util.Map;
 
 @Tag(name = "转换任务")
 @RestController
 @RequestMapping("/tasks")
 @RequiredArgsConstructor
+@Slf4j
 public class TaskController {
 
     private final TaskService taskService;
@@ -49,6 +57,8 @@ public class TaskController {
     private final AuditLogService auditLogService;
     private final JwtUtil jwtUtil;
     private final DownloadTokenStore downloadTokenStore;
+    private final BatchArchiveServiceImpl batchArchiveService;
+    private final ObjectMapper objectMapper;
 
     @Value("${campus.storage.download-token-ttl-minutes:10}")
     private long downloadTokenTtlMinutes;
@@ -71,6 +81,53 @@ public class TaskController {
                     .body(Result.of(422, "批次全部失败，未创建批次", response));
         }
         return ResponseEntity.ok(Result.ok(response));
+    }
+
+    /**
+     * 批次产物 ZIP 归档：登录/访客 JWT 鉴权 + 批次归属校验，按需流式生成。
+     */
+    @Operation(summary = "下载批次产物 ZIP（仅成功产物，按需流式生成）")
+    @GetMapping("/batches/{batchId}/archive.zip")
+    public void archiveBatch(@PathVariable Long batchId, HttpServletResponse response) throws IOException {
+        BatchArchiveServiceImpl.ArchivePlan plan;
+        try {
+            plan = batchArchiveService.prepare(batchId);
+        } catch (BatchArchiveServiceImpl.ArchiveException e) {
+            writeArchiveError(response, e);
+            return;
+        }
+        response.setStatus(200);
+        response.setContentType("application/zip");
+        response.setHeader(HttpHeaders.CONTENT_DISPOSITION, archiveDisposition(plan));
+        response.setHeader(HttpHeaders.CACHE_CONTROL, "no-store");
+        response.setHeader("X-Content-Type-Options", "nosniff");
+        try {
+            batchArchiveService.writeZip(plan, response.getOutputStream());
+        } catch (IOException e) {
+            // 响应流已开始，不能继续写 JSON 伪报成功；记录后抛出以中止连接
+            log.error("ARCHIVE_STREAM_FAILED batchId={}, message={}", batchId, e.getMessage(), e);
+            throw e;
+        }
+        auditLogService.record("DOWNLOAD_BATCH_ARCHIVE", "batch:" + batchId, null);
+    }
+
+    private void writeArchiveError(HttpServletResponse response,
+                                   BatchArchiveServiceImpl.ArchiveException e) throws IOException {
+        response.setStatus(e.getHttpStatus());
+        response.setCharacterEncoding(StandardCharsets.UTF_8.name());
+        response.setContentType(MediaType.APPLICATION_JSON_VALUE);
+        response.setHeader(HttpHeaders.CACHE_CONTROL, "no-store");
+        Map<String, Object> data = new HashMap<>();
+        data.put("errorCode", e.getErrorCode());
+        response.getWriter().write(objectMapper.writeValueAsString(
+                Result.of(e.getCode(), e.getMessage(), data)));
+    }
+
+    private String archiveDisposition(BatchArchiveServiceImpl.ArchivePlan plan) {
+        String asciiFallback = "archive-" + plan.getBatchId() + ".zip";
+        String encoded = URLEncoder.encode(plan.getArchiveFileName(), StandardCharsets.UTF_8)
+                .replace("+", "%20");
+        return "attachment; filename=\"" + asciiFallback + "\"; filename*=UTF-8''" + encoded;
     }
 
     @Operation(summary = "我的任务列表")
